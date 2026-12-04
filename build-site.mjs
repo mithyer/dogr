@@ -53,6 +53,13 @@ export const HOME_FOLDER = "";
 export const WHATSNEW_FOLDER = "whatsnew/";
 /** The template of the "What's new" page (in `site/`), written once per language like the home page. */
 const WHATSNEW_TEMPLATE = "whatsnew.html";
+/**
+ * The folder of the Dogr Desktop (Mac app) page inside a language folder: `/<code>/desktop/`. The Worker answers `/desktop`
+ * (and the same with a closing slash) with the page of the right language, the way it does for `/`.
+ */
+export const DESKTOP_FOLDER = "desktop/";
+/** The template of the Dogr Desktop page (in `site/`), written once per language like the home page. */
+const DESKTOP_TEMPLATE = "desktop.html";
 /** The format number of the "What's new" data file. A new format is a new file, so a page that only knows the old one keeps reading the old file. */
 export const WHATSNEW_SCHEMA = 1;
 /** The name of the "What's new" data file of a format (in `site/`, served at `/`), for example `whatsnew-1.json`. */
@@ -334,7 +341,7 @@ export function languageItems(current, folder = HOME_FOLDER) {
  * @param {Record<string, string>} values The strings of the language.
  * @param {string} code The language code.
  * @param {{ folder?: string, computed?: Record<string, string> }} [options] `folder`: the page being written (`HOME_FOLDER`, the
- *   default, or `WHATSNEW_FOLDER`); `computed`: more `{{$name}}` values for the template (for example `latest`, the newest version).
+ *   default, `WHATSNEW_FOLDER` or `DESKTOP_FOLDER`); `computed`: more `{{$name}}` values for the template (for example `latest`, the newest version).
  * @returns {string} The page as HTML.
  * @throws {Error} When the template asks for a string or a computed value that does not exist.
  */
@@ -346,11 +353,12 @@ export function renderPage(template, values, code, { folder = HOME_FOLDER, compu
     code,
     name: escapeHtml(language.name),
     locale: language.locale,
-    // The page being written, and the home page and the "What's new" page of this language (the pages link to each other).
+    // The page being written, and the home page, the "What's new" page and the Dogr Desktop page of this language (the pages link to each other).
     path: pathOf(code, folder),
     folder,
     home: pathOf(code, HOME_FOLDER),
     whatsnew: pathOf(code, WHATSNEW_FOLDER),
+    desktop: pathOf(code, DESKTOP_FOLDER),
     canonical: canonicalOf(code, folder),
     alternates: alternates(folder),
     languages: languageItems(code, folder),
@@ -537,7 +545,7 @@ export function latestWhatsNew(sourceDir) {
  */
 export function sitemap() {
   const urls = [];
-  for (const folder of [HOME_FOLDER, WHATSNEW_FOLDER]) {
+  for (const folder of [HOME_FOLDER, WHATSNEW_FOLDER, DESKTOP_FOLDER]) {
     const links = LANGUAGES.map(({ code, html }) => `    <xhtml:link rel="alternate" hreflang="${html}" href="${canonicalOf(code, folder)}"/>`);
     links.push(`    <xhtml:link rel="alternate" hreflang="x-default" href="${ORIGIN}/${folder}"/>`);
     for (const { code } of LANGUAGES) urls.push(`  <url>\n    <loc>${canonicalOf(code, folder)}</loc>\n${links.join("\n")}\n  </url>`);
@@ -566,9 +574,10 @@ export function robots() {
 export function build({ sourceDir = join(ROOT, "site"), outDir = join(ROOT, "dist") } = {}) {
   const template = readFileSync(join(sourceDir, "page.html"), "utf8");
   const whatsNewTemplate = readFileSync(join(sourceDir, WHATSNEW_TEMPLATE), "utf8");
+  const desktopTemplate = readFileSync(join(sourceDir, DESKTOP_TEMPLATE), "utf8");
   const { strings, problems } = loadStrings(join(sourceDir, "i18n", "strings.csv"));
-  // One table serves both templates, so a text must be used by one of them (and every text a template asks for must exist).
-  problems.push(...checkStrings(strings, `${template}\n${whatsNewTemplate}`));
+  // One table serves all the templates, so a text must be used by one of them (and every text a template asks for must exist).
+  problems.push(...checkStrings(strings, `${template}\n${whatsNewTemplate}\n${desktopTemplate}`));
   problems.push(...checkUpdateRulesFolder(sourceDir));
   problems.push(...checkWhatsNewFolder(sourceDir));
   if (problems.length > 0) return { pages: [], problems };
@@ -583,6 +592,8 @@ export function build({ sourceDir = join(ROOT, "site"), outDir = join(ROOT, "dis
     writeFileSync(join(outDir, code, "index.html"), renderPage(template, strings[code], code, { computed: { latest } }));
     mkdirSync(join(outDir, code, WHATSNEW_FOLDER), { recursive: true });
     writeFileSync(join(outDir, code, WHATSNEW_FOLDER, "index.html"), renderPage(whatsNewTemplate, strings[code], code, { folder: WHATSNEW_FOLDER }));
+    mkdirSync(join(outDir, code, DESKTOP_FOLDER), { recursive: true });
+    writeFileSync(join(outDir, code, DESKTOP_FOLDER, "index.html"), renderPage(desktopTemplate, strings[code], code, { folder: DESKTOP_FOLDER }));
     pages.push(code);
   }
   for (const name of PLAIN_PAGES) {

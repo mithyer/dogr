@@ -22,7 +22,7 @@
     // These addresses are answered by worker.js; everything else is a plain file in ./dist (the language pages live at
     // /en/, /de/, /en/whatsnew/ and so on, which are never sent to the Worker, so an explicit language address can never be
     // redirected). /whatsnew is listed with and without the closing slash; /whatsnew-1.json (the data of that page) is a plain file.
-    "run_worker_first": ["/setup.sh", "/", "/_geo", "/get", "/get/mac", "/get/mac-intel", "/whatsnew", "/whatsnew/"]
+    "run_worker_first": ["/setup.sh", "/", "/_geo", "/get", "/get/mac", "/get/mac-intel", "/whatsnew", "/whatsnew/", "/desktop", "/desktop/"]
   },
   "routes": [{ "pattern": "dogr.dev", "custom_domain": true }]
 }

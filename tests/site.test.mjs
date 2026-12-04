@@ -10,6 +10,7 @@ import { after, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  DESKTOP_FOLDER,
   PLAIN_PAGES,
   UPDATE_RULES_DIR,
   WHATSNEW_FOLDER,
@@ -48,6 +49,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = readFileSync(join(ROOT, "site", "page.html"), "utf8");
 /** The template of the "What's new" page; it shares the strings table with the home page. */
 const WHATSNEW_TEMPLATE = readFileSync(join(ROOT, "site", "whatsnew.html"), "utf8");
+/** The template of the Dogr for Mac page (/desktop); it shares the strings table with the home page too. */
+const DESKTOP_TEMPLATE = readFileSync(join(ROOT, "site", "desktop.html"), "utf8");
 const STRINGS_FILE = join(ROOT, "site", "i18n", "strings.csv");
 
 // The five pictures are the current App Store scenes, with descriptions for their actual contents.
@@ -449,8 +452,8 @@ describe("the real site", () => {
   test("the string table matches English and the template", () => {
     const { strings, problems } = loadStrings(STRINGS_FILE);
     assert.deepEqual(problems, []);
-    // The table serves both templates, so a key is "used" when either of them asks for it.
-    assert.deepEqual(checkStrings(strings, `${TEMPLATE}\n${WHATSNEW_TEMPLATE}`), []);
+    // The table serves all the templates, so a key is "used" when any of them asks for it.
+    assert.deepEqual(checkStrings(strings, `${TEMPLATE}\n${WHATSNEW_TEMPLATE}\n${DESKTOP_TEMPLATE}`), []);
   });
 
   const result = build({ outDir: out });
@@ -597,6 +600,43 @@ describe("the real site", () => {
     for (const file of ["whatsnew.js", "whatsnew.mjs"]) assert.ok(readdirSync(out).includes(file), file);
   });
 
+  // TEST:tests/site.test.mjs[the Dogr for Mac page]
+  test("every language has its own Dogr for Mac page, complete, with the download buttons and linked to the others", () => {
+    for (const { code, html, name } of LANGUAGES) {
+      const page = readFileSync(join(out, code, "desktop", "index.html"), "utf8");
+      assert.ok(page.includes(`<html lang="${html}">`), code);
+      assert.ok(!page.includes("{{") && !page.includes("<!--"), `${code}: nothing is left of the template`);
+      assert.equal((page.match(/rel="alternate" hreflang=/g) ?? []).length, 13, `${code}: 12 languages and x-default`);
+      assert.ok(page.includes('hreflang="x-default" href="https://dogr.dev/desktop/"'), `${code}: x-default`);
+      assert.ok(page.includes(`<link rel="canonical" href="${canonicalOf(code, DESKTOP_FOLDER)}">`), `${code}: canonical`);
+      // The language menu leads to this same page in the other language.
+      assert.ok(page.includes(`href="/${code}/desktop/" lang="${html}"`), `${code}: its own entry of the menu`);
+      assert.ok(page.includes('href="/en/desktop/" lang="en"'), `${code}: English is always one click away`);
+      assert.ok(page.includes(`data-folder="desktop/"`) && page.includes(`data-current="${code}"`), `${code}: page.js knows which page the menu is on`);
+      assert.ok(page.includes(`<span>${name}</span>`), `${code}: the button shows the language name`);
+      assert.ok(page.includes(`<a href="/${code}/">`), `${code}: the way back to the home page of this language`);
+      // Both kinds of Mac can be downloaded at the top and at the bottom, through the addresses the Worker answers.
+      assert.equal((page.match(/href="\/get\/mac"/g) ?? []).length, 2, `${code}: Apple Silicon button twice`);
+      assert.equal((page.match(/href="\/get\/mac-intel"/g) ?? []).length, 2, `${code}: Intel button twice`);
+      // The three screenshots are real files, each with a description.
+      for (const picture of ["desktop-overview.png", "desktop-dark.png", "desktop-worktree.png"]) {
+        assert.ok(page.includes(`src="/img/${picture}"`), `${code}: ${picture}`);
+        assert.ok(readdirSync(join(ROOT, "site", "img")).includes(picture), `${picture} exists`);
+      }
+      assert.ok(!/alt=""/.test(page.replace('<img src="/icon.svg" alt="">', "")), `${code}: every picture has a description`);
+    }
+  });
+
+  // The home page leads to the Mac page from its top bar and from the Mac card. TEST:tests/site.test.mjs[the Dogr for Mac page]
+  test("the home page links to the Dogr for Mac page of the same language", () => {
+    for (const { code } of LANGUAGES) {
+      const page = readFileSync(join(out, code, "index.html"), "utf8");
+      const nav = page.match(/<nav aria-label="[^"]*">([\s\S]*?)<\/nav>/)[1];
+      assert.ok(nav.includes(`<a href="/${code}/desktop/">`), `${code}: the top bar links to the page`);
+      assert.ok(page.includes(`<p class="machint"><a href="/${code}/desktop/">`), `${code}: the Mac card links to the page`);
+    }
+  });
+
   test("the data file is copied unchanged to / and the home page names the same newest version", () => {
     const source = readFileSync(join(ROOT, "site", "whatsnew-1.json"), "utf8");
     assert.equal(readFileSync(join(out, "whatsnew-1.json"), "utf8"), source);
@@ -605,8 +645,10 @@ describe("the real site", () => {
 
   test("the sitemap lists every language and the robots file names it", () => {
     const text = sitemap();
-    // The home page and the "What's new" page of every language, then the plain pages.
-    assert.equal((text.match(/<loc>/g) ?? []).length, 12 + 12 + PLAIN_PAGES.length);
+    // The home page, the "What's new" page and the Dogr for Mac page of every language, then the plain pages.
+    assert.equal((text.match(/<loc>/g) ?? []).length, 12 + 12 + 12 + PLAIN_PAGES.length);
+    assert.ok(text.includes("<loc>https://dogr.dev/desktop/</loc>") && text.includes("<loc>https://dogr.dev/de/desktop/</loc>"));
+    assert.ok(!text.includes("<loc>https://dogr.dev/en/desktop/</loc>"), "English is listed once, at the address without a language");
     assert.ok(text.includes("<loc>https://dogr.dev/whatsnew/</loc>") && text.includes("<loc>https://dogr.dev/de/whatsnew/</loc>"));
     assert.ok(!text.includes("<loc>https://dogr.dev/en/whatsnew/</loc>"), "English is listed once, at the address without a language");
     assert.ok(text.includes("<loc>https://dogr.dev/privacy/</loc>") && text.includes("<loc>https://dogr.dev/support/</loc>"));
@@ -768,6 +810,33 @@ describe("worker: the home page", () => {
   test("only GET and HEAD are answered on /whatsnew", async () => {
     assert.equal((await worker.fetch(homeRequest({}, { method: "POST", path: "/whatsnew" }), files())).status, 405);
     assert.equal((await worker.fetch(homeRequest({}, { method: "HEAD", path: "/whatsnew" }), files())).status, 200);
+  });
+
+  // The Dogr for Mac page is chosen the same way, in its own folder of every language. TEST:tests/site.test.mjs[the Dogr for Mac page]
+  test("/desktop gives the English page itself, with or without the closing slash", async () => {
+    for (const path of ["/desktop", "/desktop/"]) {
+      const env = files();
+      const answer = await worker.fetch(homeRequest({}, { path }), env);
+      assert.equal(answer.status, 200, path);
+      assert.deepEqual(env.asked, ["/en/desktop/"], path);
+      assert.equal(answer.headers.get("vary"), "Accept-Language, Cookie");
+    }
+  });
+
+  test("/desktop sends other languages to their own page, and keeps the query string", async () => {
+    const german = await worker.fetch(homeRequest({ "accept-language": "de" }, { path: "/desktop" }), files());
+    assert.equal(german.status, 302);
+    assert.equal(german.headers.get("location"), "/de/desktop/");
+    const chinese = await worker.fetch(homeRequest({ "accept-language": "zh-TW" }, { path: "/desktop/?from=top" }), files());
+    assert.equal(chinese.headers.get("location"), "/zh-tw/desktop/?from=top");
+  });
+
+  test("/desktop is answered by the Worker, and only for GET and HEAD", async () => {
+    const routes = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").match(/"run_worker_first": \[([^\]]*)\]/)[1];
+    assert.match(routes, /"\/desktop"/);
+    assert.match(routes, /"\/desktop\/"/);
+    assert.equal((await worker.fetch(homeRequest({}, { method: "POST", path: "/desktop" }), files())).status, 405);
+    assert.equal((await worker.fetch(homeRequest({}, { method: "HEAD", path: "/desktop" }), files())).status, 200);
   });
 
   test("the data file and old /ios/whatsnew paths are not the Worker's business", async () => {

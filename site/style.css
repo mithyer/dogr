@@ -58,9 +58,14 @@ h2 { font-size: clamp(28px, 4vw, 40px); margin-bottom: 14px; }
 .top { display: flex; align-items: center; gap: 20px; padding-block: 18px; }   /* padding-block only: the sides come from .wrap */
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; text-decoration: none; }
 .brand img { width: 36px; height: 36px; border-radius: 9px; image-rendering: pixelated; display: block; }
-.brand .for { font-weight: 500; font-size: 15px; color: var(--muted); padding-left: 10px; border-left: 2px solid var(--line); margin-left: 2px; }
-.top nav { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
-.top nav a { text-decoration: none; color: var(--muted); }
+.brand .for { white-space: nowrap; font-weight: 500; font-size: 15px; color: var(--muted); padding-left: 10px; border-left: 2px solid var(--line); margin-left: 2px; }
+.top nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 18px; margin-left: auto; font-size: 15px; }
+/* The links are many (six, and longer in some languages): below this width they drop out, and the pill and the buttons in the page remain. */
+@media (max-width: 1000px) {
+  .top nav { display: none; }
+  .top .pill { margin-left: auto; }
+}
+.top nav a { text-decoration: none; color: var(--muted); white-space: nowrap; }   /* a label never breaks over two lines; the bar drops the links instead (see the media rules) */
 .top nav a:hover { color: var(--ink); }
 .pill { font-size: 12px; font-weight: 700; padding: 3px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--cream); color: #23413b; white-space: nowrap; }
 /* The pill in the top bar is a link to the What's new page (it shows the newest version). */
@@ -320,3 +325,29 @@ footer p { margin: 0 0 8px; max-width: 760px; }
   .doc table.plain td { border: 0; padding: 6px 12px; }
   .doc table.plain td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 }
+
+/* ----- the Dogr for Mac page (/desktop) ----- */
+/* The hero here is one column: the name, the two buttons and then the whole window as a wide picture. */
+.dt .hero { padding-bottom: 56px; }
+.dt .crumb { margin: 0 0 18px; font-size: 15px; }
+.dt .crumb a { color: var(--muted); text-decoration: none; }
+.dt .crumb a::before { content: "\2190\00a0"; }
+.dt .crumb a:hover { color: var(--ink); }
+/* A picture of the whole app window: the full width of the column, with the smaller corners a window has. */
+.shot.wide { margin-top: 36px; }
+.shot.wide .frame { border-radius: 14px; }
+/* A cut-out of the app (one page), kept to a readable size. */
+.shot.crop .frame { max-width: 520px; margin-inline: auto; border-radius: 14px; }
+/* A feature with its picture under it (the picture is too wide to sit beside the text). */
+.stack { padding: 28px 0 40px; }
+.stack .text { max-width: 720px; }
+.stack h3 { font-size: clamp(24px, 3vw, 30px); margin-bottom: 12px; }
+.stack p { color: var(--muted); }
+.dt .cards { margin-top: 24px; }
+/* Both tables on this page get the same column widths, so the second one lines up with the first. */
+.dt table { table-layout: fixed; }
+.dt th:nth-child(2), .dt th:nth-child(3) { width: 38%; }
+.dt .cards + .thanks, .dt .thanks { max-width: 720px; margin: 28px 0 0; color: var(--muted); }
+/* In the download card at the bottom, the page has no card around the section, so the margin of the home page's card goes. */
+.dt .download.macdl { margin-top: 0; }
+.download p.machint a { color: inherit; }
