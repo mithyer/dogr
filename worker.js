@@ -3,6 +3,8 @@
 //   /setup.sh  passes through the script that is on the main branch of the dogr repository on GitHub.
 //   /get       sends people to the app in the App Store. The download buttons and the QR code of the home page point here, so the
 //              place they lead to can change without touching the page or the printed code.
+//   /get/mac, /get/mac-intel  send people to the newest disk image of the Mac app (Apple Silicon, Intel), found through the small
+//              update file the release script keeps on GitHub (mac-download.js). The Mac buttons of the home page point here.
 //   /          the home page: picks a language (what the visitor picked, else the browser's, else English) and answers with it.
 //   /whatsnew (and /whatsnew/)  the "What's new" page, which has a page per language like the home page: chosen the same way.
 //   /_geo      tells the page which language people in the visitor's country usually read, for the "Suggested" part of its menu.
@@ -10,6 +12,7 @@
 
 import { APP_STORE_URL } from "./app-store.js";
 import { languageForCountry, pickLanguage } from "./lang.js";
+import { MAC_DOWNLOADS, MAC_RELEASES_URL, macDiskImageUrl, macFeedUrl } from "./mac-download.js";
 
 /** Where the script lives. Whatever is on this branch is what the next person runs, exactly as with the GitHub address. */
 const SCRIPT_URL = "https://raw.githubusercontent.com/mithyer/dogr/main/setup.sh";
@@ -79,6 +82,31 @@ function getApp(request) {
   if (request.method !== "GET" && request.method !== "HEAD") return failure(405, "Use GET.");
   return new Response(null, { status: 302, headers: { location: APP_STORE_URL, "cache-control": "private, no-store" } });
 }
+
+/**
+ * Answers a request for /get/mac or /get/mac-intel with a temporary redirect to the newest disk image of the Mac app.
+ * The image is found through the update file of that kind of Mac (see mac-download.js), kept by Cloudflare for
+ * `CACHE_SECONDS`, so a new release reaches the page within about a minute without a new deployment. When the file cannot
+ * be read or does not look right, the visitor goes to the releases page instead of seeing an error.
+ * The answer is temporary (302) and never kept by the browser, because the target changes with every release.
+ * @param {Request} request The incoming request.
+ * @param {string} target The kind of Mac, for example "macos-arm64"; a value of `MAC_DOWNLOADS`.
+ * @returns {Promise<Response>} The redirect, or a plain 405 for anything but GET and HEAD.
+ * TEST:tests/site.test.mjs[worker: /get/mac]
+ */
+async function getMac(request, target) {
+  if (request.method !== "GET" && request.method !== "HEAD") return failure(405, "Use GET.");
+  let location = MAC_RELEASES_URL;
+  try {
+    const feed = await fetch(macFeedUrl(target), { cf: { cacheTtl: CACHE_SECONDS, cacheEverything: true } });
+    // Only an answer that passes the checks gives a direct address; anything else keeps the releases page.
+    if (feed.ok) location = macDiskImageUrl(await feed.text(), target) ?? location;
+  } catch {
+    // GitHub did not answer: the releases page is still a good place to send people.
+  }
+  return new Response(null, { status: 302, headers: { location, "cache-control": "private, no-store" } });
+}
+
 /**
  * Answers a request for a page that exists once per language ("/", the home page, and "/whatsnew", the "What's new" page):
  * the page in the language that suits the visitor.
@@ -178,6 +206,7 @@ export default {
     if (pathname === "/setup.sh") return setupScript(request);
     if (pathname === "/_geo") return geo(request);
     if (pathname === "/get") return getApp(request);
+    if (Object.hasOwn(MAC_DOWNLOADS, pathname)) return getMac(request, MAC_DOWNLOADS[pathname]);
     // The address of a page that exists once per language, and the folder of its pages inside each language folder.
     const folder = LANGUAGE_PAGES[pathname];
     if (folder !== undefined) {

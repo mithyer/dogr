@@ -78,6 +78,8 @@
       </div>
       <div class="cta">
         <a class="btn ghost" href="#compare">{{hero.compare}}</a>
+        <!-- The Mac app has its own download card at the bottom of the page. -->
+        <a class="btn ghost" href="#mac">{{hero.mac}}</a>
       </div>
       <p class="fine">{{hero.fine}}</p>
     </div>
@@ -287,6 +289,19 @@
         <a class="qr" href="/get"><img src="/img/qr-get.svg" width="168" height="168" alt="{{@get.qrAlt}}" loading="lazy"></a>
         <figcaption>{{dl.scan}}</figcaption>
       </figure>
+    </div>
+    <!-- The Mac app: two buttons, one per kind of Mac. They lead to /get/mac and /get/mac-intel, which the Worker sends to the newest
+         disk image on GitHub (see mac-download.js), so a new version needs no change here. -->
+    <div class="download macdl" id="mac">
+      <div>
+        <h2>{{mac.h2}}</h2>
+        <p>{{mac.p}}</p>
+        <p class="machint">{{mac.hint}}</p>
+      </div>
+      <div class="macget">
+        <a class="btn" href="/get/mac">{{mac.arm}}</a>
+        <a class="btn" href="/get/mac-intel">{{mac.intel}}</a>
+      </div>
     </div>
   </div>
 </section>

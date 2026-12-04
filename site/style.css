@@ -191,6 +191,10 @@ h3.sub3 { font-size: 22px; margin: 8px 0 14px; }
 .download p { color: #cfe0d8; margin-bottom: 18px; }
 .download .btn { background: var(--cream); color: #23413b; border-color: var(--cream); }
 .download .storebadge img { height: 48px; }
+/* The second card, for the Mac app: the same dark card, with the two download buttons stacked at the right. */
+.download.macdl { margin-top: 24px; }
+.macget { display: flex; flex-direction: column; gap: 12px; align-items: stretch; text-align: center; }
+.download p.machint { font-size: 13px; margin: 14px 0 0; }
 /* The code keeps its own white quiet zone, so it reads on the dark panel and on a dark page alike. */
 .qr { display: block; width: 168px; height: 168px; border-radius: 14px; overflow: hidden; background: #fff; }
 .qr img { width: 100%; height: 100%; display: block; }

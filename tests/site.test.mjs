@@ -41,6 +41,7 @@ import {
   pickLanguage,
 } from "../lang.js";
 import { APP_STORE_URL } from "../app-store.js";
+import { MAC_DOWNLOADS, MAC_RELEASES_URL, macDiskImageUrl, macFeedUrl } from "../mac-download.js";
 import worker from "../worker.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -510,6 +511,18 @@ describe("the real site", () => {
       assert.ok(!page.includes("btn soon"), `${code}: no placeholder button is left`);
     }
   });
+  // TEST:tests/site.test.mjs[worker: /get/mac]
+  test("every page has the two Mac download buttons at the bottom and a link to them at the top", () => {
+    for (const { code } of LANGUAGES) {
+      const page = readFileSync(join(out, code, "index.html"), "utf8");
+      const hero = page.slice(page.indexOf('<section class="hero">'), page.indexOf('id="herdr"'));
+      const download = page.slice(page.indexOf('<section id="download">'), page.indexOf("</main>"));
+      assert.match(hero, /<a class="btn ghost" href="#mac">[^<]+<\/a>/, `${code}: the link to the Mac card at the top`);
+      assert.match(download, /id="mac"/, `${code}: the Mac card`);
+      assert.match(download, /<a class="btn" href="\/get\/mac">[^<]+<\/a>/, `${code}: the Apple Silicon button`);
+      assert.match(download, /<a class="btn" href="\/get\/mac-intel">[^<]+<\/a>/, `${code}: the Intel button`);
+    }
+  });
   test("the QR code of the home page is a valid static SVG", () => {
     const svg = readFileSync(join(ROOT, "site", "img", "qr-get.svg"), "utf8");
     const box = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
@@ -798,6 +811,162 @@ describe("worker: /get", () => {
     assert.match(readFileSync(join(ROOT, "wrangler.jsonc"), "utf8"), /"run_worker_first": \[[^\]]*"\/get"/);
   });
 });
+// The Mac buttons lead to the newest disk image, found through the update file of the release script. TEST:tests/site.test.mjs[worker: /get/mac]
+describe("worker: /get/mac", () => {
+  const realFetch = globalThis.fetch;
+  after(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  /** An update file as the release script writes it (the fields the Worker does not read are left out). */
+  const feed = (target, over = {}) =>
+    JSON.stringify({
+      schema: 1,
+      target,
+      version: "0.2.0",
+      tag: `v0.2.0-${target}`,
+      dmg: { name: `Dogr-0.2.0-0123456789ab-${target}.dmg`, size: 1, sha256: "0".repeat(64) },
+      ...over,
+    });
+  const arm = "https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.0-macos-arm64/Dogr-0.2.0-0123456789ab-macos-arm64.dmg";
+
+  /** Replaces the network with one answer and records the addresses that were asked. */
+  function upstream(make) {
+    const asked = [];
+    globalThis.fetch = async (url) => {
+      asked.push(String(url));
+      return make();
+    };
+    return asked;
+  }
+  const macRequest = (path = "/get/mac", method = "GET") => new Request(`https://dogr.dev${path}`, { method });
+
+  test("the two addresses are for Apple Silicon and Intel", () => {
+    assert.deepEqual(MAC_DOWNLOADS, { "/get/mac": "macos-arm64", "/get/mac-intel": "macos-x86_64" });
+    assert.equal(macFeedUrl("macos-arm64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop-publish/main/update/macos-arm64.json");
+  });
+
+  test("GET is a temporary redirect to the disk image of the kind of Mac, never kept", async () => {
+    const asked = upstream(() => new Response(feed("macos-arm64")));
+    const answer = await worker.fetch(macRequest(), {});
+    assert.equal(answer.status, 302);
+    assert.equal(answer.headers.get("location"), arm);
+    assert.match(answer.headers.get("cache-control"), /no-store/);
+    assert.deepEqual(asked, [macFeedUrl("macos-arm64")]);
+
+    const intel = upstream(() => new Response(feed("macos-x86_64")));
+    const other = await worker.fetch(macRequest("/get/mac-intel?utm=x"), {});
+    assert.equal(
+      other.headers.get("location"),
+      "https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.0-macos-x86_64/Dogr-0.2.0-0123456789ab-macos-x86_64.dmg",
+    );
+    assert.deepEqual(intel, [macFeedUrl("macos-x86_64")]);
+  });
+
+  test("a missing, unreadable or unreachable file sends people to the releases page", async () => {
+    upstream(() => new Response("not found", { status: 404 }));
+    assert.equal((await worker.fetch(macRequest(), {})).headers.get("location"), MAC_RELEASES_URL);
+    upstream(() => new Response("{ not json"));
+    assert.equal((await worker.fetch(macRequest(), {})).headers.get("location"), MAC_RELEASES_URL);
+    globalThis.fetch = async () => {
+      throw new Error("offline");
+    };
+    const answer = await worker.fetch(macRequest(), {});
+    assert.equal(answer.status, 302);
+    assert.equal(answer.headers.get("location"), MAC_RELEASES_URL);
+    assert.match(answer.headers.get("cache-control"), /no-store/);
+  });
+
+  test("HEAD is answered the same way and other methods are refused", async () => {
+    upstream(() => new Response(feed("macos-arm64")));
+    const head = await worker.fetch(macRequest("/get/mac", "HEAD"), {});
+    assert.equal(head.status, 302);
+    assert.equal(head.headers.get("location"), arm);
+    const post = await worker.fetch(macRequest("/get/mac", "POST"), {});
+    assert.equal(post.status, 405);
+    assert.equal(post.headers.get("location"), null);
+  });
+
+  test("Intel is not sent the Apple Silicon file, and the other way round", async () => {
+    upstream(() => new Response(feed("macos-arm64")));
+    assert.equal((await worker.fetch(macRequest("/get/mac-intel"), {})).headers.get("location"), MAC_RELEASES_URL);
+  });
+
+  test("addresses that are not Mac downloads are not answered by it", async () => {
+    upstream(() => new Response(feed("macos-arm64")));
+    for (const path of ["/get/mac/", "/get/macos", "/get/constructor", "/get/__proto__"]) {
+      assert.equal((await worker.fetch(macRequest(path), {})).status, 404, path);
+    }
+  });
+
+  test("wrangler.jsonc sends both addresses to the Worker first", () => {
+    const text = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+    assert.match(text, /"run_worker_first": \[[^\]]*"\/get\/mac"/);
+    assert.match(text, /"run_worker_first": \[[^\]]*"\/get\/mac-intel"/);
+  });
+});
+
+describe("mac-download: reading an update file", () => {
+  const good = (over = {}, dmg = {}) =>
+    JSON.stringify({
+      schema: 1,
+      target: "macos-arm64",
+      tag: "v0.2.0-macos-arm64",
+      dmg: { name: "Dogr-0.2.0-0123456789ab-macos-arm64.dmg", ...dmg },
+      ...over,
+    });
+  const read = (text) => macDiskImageUrl(text, "macos-arm64");
+
+  test("a good file gives an address inside the fixed repository", () => {
+    assert.equal(
+      read(good()),
+      "https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.0-macos-arm64/Dogr-0.2.0-0123456789ab-macos-arm64.dmg",
+    );
+  });
+
+  test("an address written in the file is never used", () => {
+    const answer = read(good({ url: "https://evil.example/x.dmg", release_url: "https://evil.example/" }));
+    assert.match(answer, /^https:\/\/github\.com\/mithyer\/dogr-desktop-publish\/releases\/download\//);
+  });
+
+  test("a tag or a name that could change the path is refused", () => {
+    for (const tag of ["../x", "v1/../../x", "v1/x", "", " v1", "v1?x", "-v1", 7, null, "v".repeat(129)]) {
+      assert.equal(read(good({ tag })), null, JSON.stringify(tag));
+    }
+    for (const name of [
+      "../Dogr-1-macos-arm64.dmg",
+      "Dogr-1/../x-macos-arm64.dmg",
+      "Dogr-1..2-macos-arm64.dmg",
+      "Dogr-1-macos-arm64.zip",
+      "Dogr-1-macos-x86_64.dmg",
+      "Other-1-macos-arm64.dmg",
+      "Dogr-1-macos-arm64.dmg?x=1",
+      "",
+      7,
+      null,
+    ]) {
+      assert.equal(read(good({}, { name })), null, JSON.stringify(name));
+    }
+  });
+
+  test("a file of another format, another kind of Mac or no disk image is refused", () => {
+    for (const text of [
+      good({ schema: 2 }),
+      good({ schema: undefined }),
+      good({ target: "macos-x86_64" }),
+      good({ dmg: undefined }),
+      good({ dmg: "x" }),
+      "null",
+      "[]",
+      "7",
+      "",
+      "{",
+    ]) {
+      assert.equal(read(text), null, text);
+    }
+  });
+});
+
 describe("worker: /_geo", () => {
   /** A request that carries the country Cloudflare would have put on it. */
   function geoRequest(country) {

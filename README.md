@@ -395,9 +395,10 @@ twelve as the app).
 | `tools/whatsnew.mjs` | Keeps that data file up to date from the App Store and publishes the page (see below) |
 | `lang.js` | The twelve languages and the rules that pick one (cookie, then `Accept-Language`, then English; a country to a language). Used by the Worker, the build and the page |
 | `app-store.js` | The App Store address `/get` leads to (`APP_STORE_URL`). It is not in `worker.js` because a Worker must export only its handler: the current Cloudflare runtime refuses other exports, which also broke `wrangler dev` |
+| `mac-download.js` | Where the Mac downloads come from: the public GitHub repository of the releases (`MAC_REPOSITORY`), the two addresses and the kind of Mac each is for (`MAC_DOWNLOADS`), and the reading of the small update file (`macDiskImageUrl`). Its own file for the same reason as `app-store.js` |
 | `build-site.mjs` | Builds `dist/` (git-ignored): one page per language at `/<code>/` and `/<code>/whatsnew/`, `sitemap.xml`, `robots.txt` and the files above. It refuses to build when a language lacks a key, has a key too many, an empty text, other markup than English or another number |
-| `worker.js` | Answers `/setup.sh` (passes through the script on the `main` branch of this repository, kept for 60 seconds; anything that does not start with `#!/bin/sh` becomes an error status, so a broken answer never reaches `\| sh`), `/` and `/whatsnew` (send the visitor to the page in their language), `/get` (a temporary redirect to the app's page in the App Store, `APP_STORE_URL` of `app-store.js`; the download badges and the QR code of the home page point here, so the target can change without making the code again) and `/_geo` (a language suggested by the country of the request, nothing else) |
-| `wrangler.jsonc` | Names the Worker `dogr-site`, runs `node build-site.mjs` before every deploy, serves `dist/`, sends only `/setup.sh`, `/`, `/get`, `/_geo`, `/whatsnew` and `/whatsnew/` to `worker.js`, and attaches the domain `dogr.dev` |
+| `worker.js` | Answers `/setup.sh` (passes through the script on the `main` branch of this repository, kept for 60 seconds; anything that does not start with `#!/bin/sh` becomes an error status, so a broken answer never reaches `\| sh`), `/` and `/whatsnew` (send the visitor to the page in their language), `/get` (a temporary redirect to the app's page in the App Store, `APP_STORE_URL` of `app-store.js`; the download badges and the QR code of the home page point here, so the target can change without making the code again) `/get/mac` and `/get/mac-intel` (a temporary redirect to the newest Mac disk image for Apple Silicon and for Intel, see below) and `/_geo` (a language suggested by the country of the request, nothing else) |
+| `wrangler.jsonc` | Names the Worker `dogr-site`, runs `node build-site.mjs` before every deploy, serves `dist/`, sends only `/setup.sh`, `/`, `/get`, `/get/mac`, `/get/mac-intel`, `/_geo`, `/whatsnew` and `/whatsnew/` to `worker.js`, and attaches the domain `dogr.dev` |
 
 How a visitor gets a language: `/` looks at the `lang` cookie (set only when someone picks a language in the menu), then at the
 browser's language list, then falls back to English; English is shown at `/` itself, any other language by a temporary
@@ -423,6 +424,21 @@ recolour them). The code is `site/img/qr-get.svg`, a static SVG of `https://dogr
 `swift tools/make-qr.swift make https://dogr.dev/get site/img/qr-get.svg`; `swift tools/make-qr.swift check <picture> <text>`
 reads a picture of the code back (for example a rasterised copy) and fails when it does not say the text. The code never has to
 change when the App Store address does, because it holds `/get`, not the store address.
+
+The download section has a second card for the Mac app (the link "Dogr for Mac" at the top of the page leads to it): two buttons,
+`/get/mac` (Apple Silicon) and `/get/mac-intel` (Intel), and a line that tells people how to see which kind of Mac they have. The
+releases of the desktop app are in the public repository `mithyer/dogr-desktop-publish`, one release per kind of Mac (the tag ends
+in `-macos-arm64` or `-macos-x86_64`), so GitHub's "latest release" cannot say which one is newest. The release script of the
+desktop app (`tools/publish-macos.py` in its repository) therefore writes one small file per kind of Mac,
+`update/macos-arm64.json` and `update/macos-x86_64.json`, on the `main` branch, after every stable release; the desktop app reads the
+same file to find out about a new version. The Worker reads the file (kept by Cloudflare for 60 seconds, so a new release reaches the
+buttons within about a minute and needs no deployment), takes the tag and the name of the disk image from it, and answers with a
+302 to `https://github.com/mithyer/dogr-desktop-publish/releases/download/<tag>/<name>`. Nothing in the file is used as an address:
+the tag and the name must match strict patterns (the name starts with `Dogr-` and ends with `-<kind>.dmg`), the address is built in
+`mac-download.js` from the fixed repository, and the `target` of the file must be the kind that was asked for. When the file is
+missing (no stable release yet), cannot be read or does not pass these checks, the answer is a 302 to the releases page of that
+repository, so a visitor never sees an error text. A preview release (the script's `prerelease` setting) does not write the file, so
+previews are never offered here.
 
 The iPhone app's update reminder reads a small public file, `https://dogr.dev/ios/update-rules-1.json`, and only when the App
 Store has a newer version than the one installed (at most once a day). It sends nothing from the phone: no account, no version, no
@@ -492,7 +508,7 @@ the tailcat route (macOS with Homebrew and Linux with a downloaded release for t
 the iroh route (macOS and Linux for two processors, a processor with no release, a wrong checksum, a failed download, a dumbpipe that is installed, too old or lacks `--custom-alpn`, a relay address that is refused or passed on to the service (and the build of a dumbpipe that has `--relay`, with and without `cargo`), saved secrets that are used again or replaced when malformed, file modes, a ticket that cannot be read, a service that prints no ticket, an old log that must not be trusted, a ticket of another key, a relay that cannot be reached, a service that does not start, another port, settings already there or older, Collie not reading them, and the questions and options that lead to it; the secrets are checked to appear in no output and not in the runner),
 the SSH route (the line added, replaced or already there, other lines kept, a key that is refused, other ports, no host key, SSH not answering, the key never printed), the Tailscale route refusing leftovers, answering at the terminal, no terminal, wrong options, running through a pipe, a download that stops half way, and the progress line (drawn when asked, quiet without a terminal or with `DOGR_PROGRESS=never`, the size in megabytes, a server that gives no length, small files, a failing download, both orders of `-o` and the address). the push keys (made before the first start, an installed Collie restarted once, keys that are there already, Collie refusing, a failure that only warns, `--no-push`, a dry run). `shellcheck` runs too when it is installed.
 
-The site has its own tests (the language rules, the string table and its checks, the build, and the Worker with a stand-in for the static files): `node --test tests/site.test.mjs`. The "What's new" page's rules and the update script (run with stand-ins for the App Store, git and Cloudflare) are tested in `tests/whatsnew.test.mjs`; run everything with `node --test tests/*.test.mjs`.
+The site has its own tests (the language rules, the string table and its checks, the build, the Worker with a stand-in for the static files, and the Mac download with a stand-in for GitHub): `node --test tests/site.test.mjs`. The "What's new" page's rules and the update script (run with stand-ins for the App Store, git and Cloudflare) are tested in `tests/whatsnew.test.mjs`; run everything with `node --test tests/*.test.mjs`.
 
 ## What has and has not been checked
 
@@ -529,6 +545,9 @@ The site has its own tests (the language rules, the string table and its checks,
 | That a real OpenSSH (macOS, a scratch `sshd` run by an ordinary user) accepts a line of this shape and allows a port forward to the one port named in `permitopen` only (the named port answered, another one was refused) | Tried on 2026-11-15 against a real `sshd` run by an ordinary user, with the exact line the script writes (`restrict,port-forwarding,permitopen="127.0.0.1:<port>",command="false"`): a command was refused, the named port answered, another port was refused; the phone app then paired and stayed online through it |
 | The whole `--tailcat` run on one computer, from `curl ... | sh` to a phone that pairs over mobile data | Not yet. The pieces were checked one by one (rows above). |
 | Collie after the computer's local-network address changes | Not checked; the script says to run it again |
+| The Mac download buttons: the two addresses, the reading of the update file (good file, damaged file, other kind of Mac, a tag or name that tries to change the path, an address inside the file), the fallback to the releases page, HEAD and other methods, and the buttons on all twelve pages | `node --test tests/*.test.mjs`, with a stand-in for GitHub |
+| The same in the real Worker runtime, with the page drawn in a browser (wide and phone-sized, English and Chinese): `/get/mac` answers 302 to the releases page while no update file exists, the Mac card looks right | `npx wrangler@4 dev --local`, 2026-12-04 |
+| `/get/mac` and `/get/mac-intel` with a real update file and a real disk image, and the deployed site | Not yet. The first stable release was still being built; run `curl -sI http://localhost:8799/get/mac` (or the same on `https://dogr.dev` after the deploy) once `update/macos-arm64.json` exists and check that the `location` is a `.dmg` of the new release. |
 | Windows | Not supported. Use Collie's own Windows guide. |
 
 ## Limits
