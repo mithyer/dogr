@@ -446,8 +446,7 @@ top bar of the home page and from a link in the Mac card. It says why the deskto
 anyone: long Pi sessions full of pictures made the window slow, some problems waited long for a fix, and Pi's way of redrawing its
 whole transcript on a resize needed care), shows what it does, compares it with the Herdr desktop app in two tables (speed and memory,
 design and features) and repeats the two download buttons. The comparison follows three rules: every number is one the author measured
-(`docs/design.md` of the desktop app has the measurements), the page says that they were measured on one Mac in November and December 2026
-against the code Dogr started from and not the newest Herdr release, and the places where Herdr is ahead (layouts, JavaScript mods, a
+(`docs/design.md` of the desktop app has the measurements), the page says that they were measured on one Mac in November and December 2026, and the places where Herdr is ahead (layouts, JavaScript mods, a
 command palette, Linux and Windows) are in the table too. When a number changes, change it in all twelve columns of
 `site/i18n/strings.csv` (the build refuses a language that lacks a number the English text has). The three screenshots are real windows of
 the desktop app, taken from a scratch session (its own herdr-core session, a scratch settings folder and made-up projects with
@@ -562,7 +561,7 @@ The site has its own tests (the language rules, the string table and its checks,
 | The same in the real Worker runtime, with the page drawn in a browser (wide and phone-sized, English and Chinese): `/get/mac` answers 302 to the releases page while no update file exists, the Mac card looks right | `npx wrangler@4 dev --local`, 2026-12-04 |
 | The "Dogr for Mac" page: complete and linked in all twelve languages (links, language menu, canonical and alternate addresses, the buttons, the pictures and their descriptions), the links from the home page, the sitemap, and the `/desktop` route of the Worker | `node --test tests/*.test.mjs` |
 | The same page in the real Worker runtime and a browser: English at 1280 pixels and Chinese at phone size (hero, why, features, both tables, download card, no sideways scrolling), the home page's top bar in English, German, Russian and French at 1280 and 1040 pixels | `npx wrangler@4 dev --local`, a browser driven by playwright-cli, 2026-12-04 |
-| That the numbers on the page are the ones in the desktop app's `docs/design.md`, and that Herdr's current release behaves as the table says | The first by reading, 2026-12-04. The second: not yet. The Herdr side comes from the code Dogr started from, as the page says. |
+| That the numbers on the page are the ones in the desktop app's `docs/design.md`, and that Herdr's current release behaves as the table says | The first by reading, 2026-12-04. The second: not yet. The Herdr side comes from the code Dogr started from (the first cell of the speed table says so); the page makes no claim about the newest release. |
 | `/get/mac` and `/get/mac-intel` with the real update files of the first stable release (v0.2.0): the Worker run locally answered 302 to the `.dmg` of each kind of Mac, and both addresses answered 200 with the sizes the update files give (16151994 and 17422863 bytes) | `npx wrangler@4 dev --local` reading the real files from GitHub, then `curl -sIL`, 2026-12-04 |
 | The same on `https://dogr.dev`, and the opening of a disk image on a Mac | Not yet: the site is not deployed with the Mac buttons and the Mac page, and the disk image was not opened. After the deploy run `curl -sI https://dogr.dev/get/mac`. |
 | Windows | Not supported. Use Collie's own Windows guide. |
