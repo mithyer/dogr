@@ -344,6 +344,8 @@ footer p { margin: 0 0 8px; max-width: 760px; }
 .stack h3 { font-size: clamp(24px, 3vw, 30px); margin-bottom: 12px; }
 .stack p { color: var(--muted); }
 .dt .cards { margin-top: 24px; }
+/* The comparison has no lead-in text, so its short heading needs room before the first table's title. */
+.dt #compare h2 { margin-bottom: 32px; }
 /* Both tables on this page get the same column widths, so the second one lines up with the first. */
 .dt table { table-layout: fixed; }
 .dt th:nth-child(2), .dt th:nth-child(3) { width: 38%; }

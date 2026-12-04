@@ -445,9 +445,9 @@ The "Dogr for Mac" page (`/desktop`, built from `site/desktop.html` in all twelv
 top bar of the home page and from a link in the Mac card. It says why the desktop app exists (in the author's voice, without blaming
 anyone: long Pi sessions full of pictures made the window slow, some problems waited long for a fix, and Pi's way of redrawing its
 whole transcript on a resize needed care), shows what it does, compares it with the Herdr desktop app in two tables (speed and memory,
-design and features) and repeats the two download buttons. The comparison follows three rules: every number is one the author measured
-(`docs/design.md` of the desktop app has the measurements), the page says that they were measured on one Mac in November and December 2026, and the places where Herdr is ahead (layouts, JavaScript mods, a
-command palette, Linux and Windows) are in the table too. When a number changes, change it in all twelve columns of
+design and features) and repeats the two download buttons. The comparison section is headed only "Dogr vs Herdr" (no lead-in text) and follows two rules: every number is one the author measured
+(`docs/design.md` of the desktop app has the measurements, taken on one Mac in November and December 2026), and the places where Herdr is
+ahead (layouts, JavaScript mods, a command palette, Linux and Windows) are in the table too. When a number changes, change it in all twelve columns of
 `site/i18n/strings.csv` (the build refuses a language that lacks a number the English text has). The three screenshots are real windows of
 the desktop app, taken from a scratch session (its own herdr-core session, a scratch settings folder and made-up projects with
 a fake agent that only prints a script), so they show nobody's real folders; retake them when the look of the app changes.
