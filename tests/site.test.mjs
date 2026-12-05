@@ -42,14 +42,14 @@ import {
   pickLanguage,
 } from "../lang.js";
 import { APP_STORE_URL } from "../app-store.js";
-import { MAC_DOWNLOADS, MAC_RELEASES_URL, macDiskImageUrl, macFeedUrl } from "../mac-download.js";
+import { DESKTOP_DOWNLOADS, DESKTOP_RELEASES_URL, desktopFileUrl, desktopPackageUrl } from "../desktop-download.js";
 import worker from "../worker.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TEMPLATE = readFileSync(join(ROOT, "site", "page.html"), "utf8");
 /** The template of the "What's new" page; it shares the strings table with the home page. */
 const WHATSNEW_TEMPLATE = readFileSync(join(ROOT, "site", "whatsnew.html"), "utf8");
-/** The template of the Dogr for Mac page (/desktop); it shares the strings table with the home page too. */
+/** The template of the Dogr Desktop page (/desktop); it shares the strings table with the home page too. */
 const DESKTOP_TEMPLATE = readFileSync(join(ROOT, "site", "desktop.html"), "utf8");
 const STRINGS_FILE = join(ROOT, "site", "i18n", "strings.csv");
 
@@ -515,15 +515,16 @@ describe("the real site", () => {
     }
   });
   // TEST:tests/site.test.mjs[worker: /get/mac]
-  test("every page has the two Mac download buttons at the bottom and a link to them at the top", () => {
+  test("every page has the three desktop download buttons at the bottom and a link to them at the top", () => {
     for (const { code } of LANGUAGES) {
       const page = readFileSync(join(out, code, "index.html"), "utf8");
       const hero = page.slice(page.indexOf('<section class="hero">'), page.indexOf('id="herdr"'));
       const download = page.slice(page.indexOf('<section id="download">'), page.indexOf("</main>"));
-      assert.match(hero, /<a class="btn ghost" href="#mac">[^<]+<\/a>/, `${code}: the link to the Mac card at the top`);
-      assert.match(download, /id="mac"/, `${code}: the Mac card`);
+      assert.match(hero, /<a class="btn ghost" href="#desk">[^<]+<\/a>/, `${code}: the link to the desktop card at the top`);
+      assert.match(download, /id="desk"/, `${code}: the desktop card`);
       assert.match(download, /<a class="btn" href="\/get\/mac">[^<]+<\/a>/, `${code}: the Apple Silicon button`);
       assert.match(download, /<a class="btn" href="\/get\/mac-intel">[^<]+<\/a>/, `${code}: the Intel button`);
+      assert.match(download, /<a class="btn" href="\/get\/windows">[^<]+<\/a>/, `${code}: the Windows button`);
     }
   });
   test("the QR code of the home page is a valid static SVG", () => {
@@ -600,8 +601,8 @@ describe("the real site", () => {
     for (const file of ["whatsnew.js", "whatsnew.mjs"]) assert.ok(readdirSync(out).includes(file), file);
   });
 
-  // TEST:tests/site.test.mjs[the Dogr for Mac page]
-  test("every language has its own Dogr for Mac page, complete, with the download buttons and linked to the others", () => {
+  // TEST:tests/site.test.mjs[the Dogr Desktop page]
+  test("every language has its own Dogr Desktop page, complete, with the download buttons and linked to the others", () => {
     for (const { code, html, name } of LANGUAGES) {
       const page = readFileSync(join(out, code, "desktop", "index.html"), "utf8");
       assert.ok(page.includes(`<html lang="${html}">`), code);
@@ -615,9 +616,10 @@ describe("the real site", () => {
       assert.ok(page.includes(`data-folder="desktop/"`) && page.includes(`data-current="${code}"`), `${code}: page.js knows which page the menu is on`);
       assert.ok(page.includes(`<span>${name}</span>`), `${code}: the button shows the language name`);
       assert.ok(page.includes(`<a href="/${code}/">`), `${code}: the way back to the home page of this language`);
-      // Both kinds of Mac can be downloaded at the top and at the bottom, through the addresses the Worker answers.
+      // Both kinds of Mac and Windows can be downloaded at the top and at the bottom, through the addresses the Worker answers.
       assert.equal((page.match(/href="\/get\/mac"/g) ?? []).length, 2, `${code}: Apple Silicon button twice`);
       assert.equal((page.match(/href="\/get\/mac-intel"/g) ?? []).length, 2, `${code}: Intel button twice`);
+      assert.equal((page.match(/href="\/get\/windows"/g) ?? []).length, 2, `${code}: Windows button twice`);
       // The three screenshots are real files, each with a description.
       for (const picture of ["desktop-overview.png", "desktop-dark.png", "desktop-worktree.png"]) {
         assert.ok(page.includes(`src="/img/${picture}"`), `${code}: ${picture}`);
@@ -627,13 +629,13 @@ describe("the real site", () => {
     }
   });
 
-  // The home page leads to the Mac page from its top bar and from the Mac card. TEST:tests/site.test.mjs[the Dogr for Mac page]
-  test("the home page links to the Dogr for Mac page of the same language", () => {
+  // The home page leads to the desktop page from its top bar and from the download card. TEST:tests/site.test.mjs[the Dogr Desktop page]
+  test("the home page links to the Dogr Desktop page of the same language", () => {
     for (const { code } of LANGUAGES) {
       const page = readFileSync(join(out, code, "index.html"), "utf8");
       const nav = page.match(/<nav aria-label="[^"]*">([\s\S]*?)<\/nav>/)[1];
       assert.ok(nav.includes(`<a href="/${code}/desktop/">`), `${code}: the top bar links to the page`);
-      assert.ok(page.includes(`<p class="machint"><a href="/${code}/desktop/">`), `${code}: the Mac card links to the page`);
+      assert.ok(page.includes(`<p class="deskhint"><a href="/${code}/desktop/">`), `${code}: the desktop card links to the page`);
     }
   });
 
@@ -645,7 +647,7 @@ describe("the real site", () => {
 
   test("the sitemap lists every language and the robots file names it", () => {
     const text = sitemap();
-    // The home page, the "What's new" page and the Dogr for Mac page of every language, then the plain pages.
+    // The home page, the "What's new" page and the Dogr Desktop page of every language, then the plain pages.
     assert.equal((text.match(/<loc>/g) ?? []).length, 12 + 12 + 12 + PLAIN_PAGES.length);
     assert.ok(text.includes("<loc>https://dogr.dev/desktop/</loc>") && text.includes("<loc>https://dogr.dev/de/desktop/</loc>"));
     assert.ok(!text.includes("<loc>https://dogr.dev/en/desktop/</loc>"), "English is listed once, at the address without a language");
@@ -812,7 +814,7 @@ describe("worker: the home page", () => {
     assert.equal((await worker.fetch(homeRequest({}, { method: "HEAD", path: "/whatsnew" }), files())).status, 200);
   });
 
-  // The Dogr for Mac page is chosen the same way, in its own folder of every language. TEST:tests/site.test.mjs[the Dogr for Mac page]
+  // The Dogr Desktop page is chosen the same way, in its own folder of every language. TEST:tests/site.test.mjs[the Dogr Desktop page]
   test("/desktop gives the English page itself, with or without the closing slash", async () => {
     for (const path of ["/desktop", "/desktop/"]) {
       const env = files();
@@ -880,7 +882,8 @@ describe("worker: /get", () => {
     assert.match(readFileSync(join(ROOT, "wrangler.jsonc"), "utf8"), /"run_worker_first": \[[^\]]*"\/get"/);
   });
 });
-// The Mac buttons lead to the newest disk image, found through the update file of the release script. TEST:tests/site.test.mjs[worker: /get/mac]
+// The download buttons lead to the newest package, found through the small file of the release script (an update file for a Mac,
+// a download file for Windows). TEST:tests/site.test.mjs[worker: /get/mac]
 describe("worker: /get/mac", () => {
   const realFetch = globalThis.fetch;
   after(() => {
@@ -908,74 +911,93 @@ describe("worker: /get/mac", () => {
     };
     return asked;
   }
-  const macRequest = (path = "/get/mac", method = "GET") => new Request(`https://dogr.dev${path}`, { method });
+  const desktopRequest = (path = "/get/mac", method = "GET") => new Request(`https://dogr.dev${path}`, { method });
 
-  test("the two addresses are for Apple Silicon and Intel", () => {
-    assert.deepEqual(MAC_DOWNLOADS, { "/get/mac": "macos-arm64", "/get/mac-intel": "macos-x86_64" });
-    assert.equal(macFeedUrl("macos-arm64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop-publish/main/update/macos-arm64.json");
+  test("the three addresses are for Apple Silicon, Intel and Windows", () => {
+    assert.deepEqual(DESKTOP_DOWNLOADS, { "/get/mac": "macos-arm64", "/get/mac-intel": "macos-x86_64", "/get/windows": "windows-x86_64" });
+    assert.equal(desktopFileUrl("macos-arm64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop-publish/main/update/macos-arm64.json");
+    // Windows has no update file: the release script writes a download file for the site in its own folder.
+    assert.equal(desktopFileUrl("windows-x86_64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop-publish/main/download/windows-x86_64.json");
+    assert.throws(() => desktopFileUrl("constructor"));
+  });
+
+  test("Windows is sent to the ZIP its download file names", async () => {
+    const zip = "Dogr-0.2.1-0123456789ab-windows-x86_64.zip";
+    const asked = upstream(
+      () => new Response(JSON.stringify({ schema: 1, target: "windows-x86_64", tag: "v0.2.1-windows-x86_64", zip: { name: zip } })),
+    );
+    const answer = await worker.fetch(desktopRequest("/get/windows"), {});
+    assert.equal(answer.status, 302);
+    assert.equal(answer.headers.get("location"), `https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.1-windows-x86_64/${zip}`);
+    assert.match(answer.headers.get("cache-control"), /no-store/);
+    assert.deepEqual(asked, [desktopFileUrl("windows-x86_64")]);
+    // A Mac file does not serve Windows, and a disk image is never offered to it.
+    upstream(() => new Response(feed("macos-arm64")));
+    assert.equal((await worker.fetch(desktopRequest("/get/windows"), {})).headers.get("location"), DESKTOP_RELEASES_URL);
   });
 
   test("GET is a temporary redirect to the disk image of the kind of Mac, never kept", async () => {
     const asked = upstream(() => new Response(feed("macos-arm64")));
-    const answer = await worker.fetch(macRequest(), {});
+    const answer = await worker.fetch(desktopRequest(), {});
     assert.equal(answer.status, 302);
     assert.equal(answer.headers.get("location"), arm);
     assert.match(answer.headers.get("cache-control"), /no-store/);
-    assert.deepEqual(asked, [macFeedUrl("macos-arm64")]);
+    assert.deepEqual(asked, [desktopFileUrl("macos-arm64")]);
 
     const intel = upstream(() => new Response(feed("macos-x86_64")));
-    const other = await worker.fetch(macRequest("/get/mac-intel?utm=x"), {});
+    const other = await worker.fetch(desktopRequest("/get/mac-intel?utm=x"), {});
     assert.equal(
       other.headers.get("location"),
       "https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.0-macos-x86_64/Dogr-0.2.0-0123456789ab-macos-x86_64.dmg",
     );
-    assert.deepEqual(intel, [macFeedUrl("macos-x86_64")]);
+    assert.deepEqual(intel, [desktopFileUrl("macos-x86_64")]);
   });
 
   test("a missing, unreadable or unreachable file sends people to the releases page", async () => {
     upstream(() => new Response("not found", { status: 404 }));
-    assert.equal((await worker.fetch(macRequest(), {})).headers.get("location"), MAC_RELEASES_URL);
+    assert.equal((await worker.fetch(desktopRequest(), {})).headers.get("location"), DESKTOP_RELEASES_URL);
     upstream(() => new Response("{ not json"));
-    assert.equal((await worker.fetch(macRequest(), {})).headers.get("location"), MAC_RELEASES_URL);
+    assert.equal((await worker.fetch(desktopRequest(), {})).headers.get("location"), DESKTOP_RELEASES_URL);
     globalThis.fetch = async () => {
       throw new Error("offline");
     };
-    const answer = await worker.fetch(macRequest(), {});
+    const answer = await worker.fetch(desktopRequest(), {});
     assert.equal(answer.status, 302);
-    assert.equal(answer.headers.get("location"), MAC_RELEASES_URL);
+    assert.equal(answer.headers.get("location"), DESKTOP_RELEASES_URL);
     assert.match(answer.headers.get("cache-control"), /no-store/);
   });
 
   test("HEAD is answered the same way and other methods are refused", async () => {
     upstream(() => new Response(feed("macos-arm64")));
-    const head = await worker.fetch(macRequest("/get/mac", "HEAD"), {});
+    const head = await worker.fetch(desktopRequest("/get/mac", "HEAD"), {});
     assert.equal(head.status, 302);
     assert.equal(head.headers.get("location"), arm);
-    const post = await worker.fetch(macRequest("/get/mac", "POST"), {});
+    const post = await worker.fetch(desktopRequest("/get/mac", "POST"), {});
     assert.equal(post.status, 405);
     assert.equal(post.headers.get("location"), null);
   });
 
   test("Intel is not sent the Apple Silicon file, and the other way round", async () => {
     upstream(() => new Response(feed("macos-arm64")));
-    assert.equal((await worker.fetch(macRequest("/get/mac-intel"), {})).headers.get("location"), MAC_RELEASES_URL);
+    assert.equal((await worker.fetch(desktopRequest("/get/mac-intel"), {})).headers.get("location"), DESKTOP_RELEASES_URL);
   });
 
-  test("addresses that are not Mac downloads are not answered by it", async () => {
+  test("addresses that are not desktop downloads are not answered by it", async () => {
     upstream(() => new Response(feed("macos-arm64")));
-    for (const path of ["/get/mac/", "/get/macos", "/get/constructor", "/get/__proto__"]) {
-      assert.equal((await worker.fetch(macRequest(path), {})).status, 404, path);
+    for (const path of ["/get/mac/", "/get/macos", "/get/windows/", "/get/win", "/get/constructor", "/get/__proto__"]) {
+      assert.equal((await worker.fetch(desktopRequest(path), {})).status, 404, path);
     }
   });
 
-  test("wrangler.jsonc sends both addresses to the Worker first", () => {
+  test("wrangler.jsonc sends the three addresses to the Worker first", () => {
     const text = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
     assert.match(text, /"run_worker_first": \[[^\]]*"\/get\/mac"/);
     assert.match(text, /"run_worker_first": \[[^\]]*"\/get\/mac-intel"/);
+    assert.match(text, /"run_worker_first": \[[^\]]*"\/get\/windows"/);
   });
 });
 
-describe("mac-download: reading an update file", () => {
+describe("desktop-download: reading a small file", () => {
   const good = (over = {}, dmg = {}) =>
     JSON.stringify({
       schema: 1,
@@ -984,7 +1006,7 @@ describe("mac-download: reading an update file", () => {
       dmg: { name: "Dogr-0.2.0-0123456789ab-macos-arm64.dmg", ...dmg },
       ...over,
     });
-  const read = (text) => macDiskImageUrl(text, "macos-arm64");
+  const read = (text) => desktopPackageUrl(text, "macos-arm64");
 
   test("a good file gives an address inside the fixed repository", () => {
     assert.equal(
@@ -1016,6 +1038,31 @@ describe("mac-download: reading an update file", () => {
     ]) {
       assert.equal(read(good({}, { name })), null, JSON.stringify(name));
     }
+  });
+
+  test("a Windows file names a ZIP, never a disk image, and the same rules apply", () => {
+    const windows = (over = {}, zip = {}) =>
+      JSON.stringify({
+        schema: 1,
+        target: "windows-x86_64",
+        tag: "v0.2.1-windows-x86_64",
+        zip: { name: "Dogr-0.2.1-0123456789ab-windows-x86_64.zip", ...zip },
+        ...over,
+      });
+    const readWindows = (text) => desktopPackageUrl(text, "windows-x86_64");
+    assert.equal(
+      readWindows(windows()),
+      "https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.1-windows-x86_64/Dogr-0.2.1-0123456789ab-windows-x86_64.zip",
+    );
+    for (const name of ["Dogr-1-windows-x86_64.dmg", "Dogr-1-macos-arm64.zip", "../Dogr-1-windows-x86_64.zip", "Dogr-1..2-windows-x86_64.zip", "Other-1-windows-x86_64.zip", "Dogr-1-windows-x86_64.zip?x=1", "", 7, null]) {
+      assert.equal(readWindows(windows({}, { name })), null, JSON.stringify(name));
+    }
+    for (const text of [windows({ tag: "../x" }), windows({ schema: 2 }), windows({ target: "macos-arm64" }), windows({ zip: undefined }), good()]) {
+      assert.equal(readWindows(text), null, text);
+    }
+    // A Mac file is not read as a Windows one, and an unknown kind is refused outright.
+    assert.equal(read(windows()), null);
+    assert.equal(desktopPackageUrl(good(), "constructor"), null);
   });
 
   test("a file of another format, another kind of Mac or no disk image is refused", () => {

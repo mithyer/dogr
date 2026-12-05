@@ -1,10 +1,10 @@
 <!doctype html>
 <!--
-  TEMPLATE of the dogr.dev "Dogr for Mac" page (/desktop). build-site.mjs writes one finished page per language to
+  TEMPLATE of the dogr.dev "Dogr Desktop" page (/desktop). build-site.mjs writes one finished page per language to
   /<code>/desktop/ from this file and the same strings table as the home page (site/i18n/strings.csv, keys "dt.*").
   The same placeholders as page.html work here ({{key}}, {{@key}}, {{$name}}), and {{$home}} is the home page of this language.
-  The two download buttons lead to /get/mac and /get/mac-intel, which the Worker sends to the newest disk image on GitHub
-  (see mac-download.js), so a new version needs no change here.
+  The three download buttons lead to /get/mac, /get/mac-intel and /get/windows, which the Worker sends to the newest package on
+  GitHub (see desktop-download.js), so a new version needs no change here.
   The pictures are real screenshots of the Mac app, taken in a scratch session with made-up projects (site/img/desktop-*.png).
   All comments in this file are removed from the finished pages.
 -->
@@ -51,8 +51,9 @@
     <p class="tagline">{{dt.tagline}}</p>
     <p class="sub">{{dt.sub}}</p>
     <div class="cta">
-      <a class="btn" href="/get/mac">{{mac.arm}}</a>
-      <a class="btn" href="/get/mac-intel">{{mac.intel}}</a>
+      <a class="btn" href="/get/mac">{{desk.arm}}</a>
+      <a class="btn" href="/get/mac-intel">{{desk.intel}}</a>
+      <a class="btn" href="/get/windows">{{desk.win}}</a>
     </div>
     <p class="fine">{{dt.fine}}</p>
     <figure class="shot wide"><div class="frame"><img src="/img/desktop-overview.png" width="1240" height="880" alt="{{@dt.shot1.alt}}"></div></figure>
@@ -143,18 +144,20 @@
 </section>
 
 <!-- ============ download ============ -->
-<section id="mac">
+<section id="desk">
   <div class="wrap">
-    <div class="download macdl">
+    <div class="download deskdl">
       <div>
-        <h2>{{mac.h2}}</h2>
-        <p>{{mac.p}}</p>
-        <p class="machint">{{mac.hint}}</p>
-        <p class="machint"><a href="https://github.com/mithyer/dogr-desktop-publish/releases">{{dt.dl.notes}}</a></p>
+        <h2>{{desk.h2}}</h2>
+        <p>{{desk.p}}</p>
+        <p class="deskhint">{{desk.hint}}</p>
+        <p class="deskhint">{{desk.winhint}}</p>
+        <p class="deskhint"><a href="https://github.com/mithyer/dogr-desktop-publish/releases">{{dt.dl.notes}}</a></p>
       </div>
-      <div class="macget">
-        <a class="btn" href="/get/mac">{{mac.arm}}</a>
-        <a class="btn" href="/get/mac-intel">{{mac.intel}}</a>
+      <div class="deskget">
+        <a class="btn" href="/get/mac">{{desk.arm}}</a>
+        <a class="btn" href="/get/mac-intel">{{desk.intel}}</a>
+        <a class="btn" href="/get/windows">{{desk.win}}</a>
       </div>
     </div>
   </div>

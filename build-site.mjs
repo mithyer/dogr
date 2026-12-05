@@ -54,7 +54,7 @@ export const WHATSNEW_FOLDER = "whatsnew/";
 /** The template of the "What's new" page (in `site/`), written once per language like the home page. */
 const WHATSNEW_TEMPLATE = "whatsnew.html";
 /**
- * The folder of the Dogr Desktop (Mac app) page inside a language folder: `/<code>/desktop/`. The Worker answers `/desktop`
+ * The folder of the Dogr Desktop page inside a language folder: `/<code>/desktop/`. The Worker answers `/desktop`
  * (and the same with a closing slash) with the page of the right language, the way it does for `/`.
  */
 export const DESKTOP_FOLDER = "desktop/";

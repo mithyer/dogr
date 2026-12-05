@@ -79,8 +79,8 @@
       </div>
       <div class="cta">
         <a class="btn ghost" href="#compare">{{hero.compare}}</a>
-        <!-- The Mac app has its own download card at the bottom of the page. -->
-        <a class="btn ghost" href="#mac">{{hero.mac}}</a>
+        <!-- The desktop app has its own download card at the bottom of the page. -->
+        <a class="btn ghost" href="#desk">{{hero.desk}}</a>
       </div>
       <p class="fine">{{hero.fine}}</p>
     </div>
@@ -291,18 +291,20 @@
         <figcaption>{{dl.scan}}</figcaption>
       </figure>
     </div>
-    <!-- The Mac app: two buttons, one per kind of Mac. They lead to /get/mac and /get/mac-intel, which the Worker sends to the newest
-         disk image on GitHub (see mac-download.js), so a new version needs no change here. -->
-    <div class="download macdl" id="mac">
+    <!-- The desktop app: three buttons, one per kind of computer. They lead to /get/mac, /get/mac-intel and /get/windows, which the
+         Worker sends to the newest package on GitHub (see desktop-download.js), so a new version needs no change here. -->
+    <div class="download deskdl" id="desk">
       <div>
-        <h2>{{mac.h2}}</h2>
-        <p>{{mac.p}}</p>
-        <p class="machint">{{mac.hint}}</p>
-        <p class="machint"><a href="{{$desktop}}">{{mac.more}}</a></p>
+        <h2>{{desk.h2}}</h2>
+        <p>{{desk.p}}</p>
+        <p class="deskhint">{{desk.hint}}</p>
+        <p class="deskhint">{{desk.winhint}}</p>
+        <p class="deskhint"><a href="{{$desktop}}">{{desk.more}}</a></p>
       </div>
-      <div class="macget">
-        <a class="btn" href="/get/mac">{{mac.arm}}</a>
-        <a class="btn" href="/get/mac-intel">{{mac.intel}}</a>
+      <div class="deskget">
+        <a class="btn" href="/get/mac">{{desk.arm}}</a>
+        <a class="btn" href="/get/mac-intel">{{desk.intel}}</a>
+        <a class="btn" href="/get/windows">{{desk.win}}</a>
       </div>
     </div>
   </div>
