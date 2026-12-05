@@ -6,7 +6,8 @@
 // language, the same layout as the app's app-ios/Herdogr/l10n/strings.csv; the English column is the reference),
 // style.css, page.js, icon.svg, img/, ios/ (the rules files of the app's update reminder, update-rules-<format>.json)
 // and whatsnew-<format>.json (the data of the "What's new" page). Also whatsnew.html (the template of the "What's new" page, which is written once per
-// language like the home page) and ../lang.js, the language table that the Worker and the page share.
+// language like the home page), desktop.html and desktop-whatsnew.html (the Dogr Desktop page and its "What's new" page, with their data
+// file desktop-whatsnew-1.json) and ../lang.js, the language table that the Worker and the page share.
 // The build STOPS (exit status 1) when a language lacks a text that English has, when the template asks for a string that does
 // not exist, or when a translation changes the markup or the numbers of the English text; a page that is missing a sentence
 // or has a broken link must never reach the site. wrangler.jsonc runs this file before every deploy and dev run.
@@ -60,6 +61,18 @@ const WHATSNEW_TEMPLATE = "whatsnew.html";
 export const DESKTOP_FOLDER = "desktop/";
 /** The template of the Dogr Desktop page (in `site/`), written once per language like the home page. */
 const DESKTOP_TEMPLATE = "desktop.html";
+/**
+ * The folder of the "What's new" page of Dogr Desktop inside a language folder: `/<code>/desktop/whatsnew/`. The Worker answers
+ * `/desktop/whatsnew` (and `/desktop/whatsnew/`) with the page of the visitor's language, like the other pages.
+ */
+export const DESKTOP_WHATSNEW_FOLDER = "desktop/whatsnew/";
+/** The template of that page (it differs from the app's "What's new" page only in its texts and in the data file it reads). */
+const DESKTOP_WHATSNEW_TEMPLATE = "desktop-whatsnew.html";
+/**
+ * The data file of that page (in `site/`, served at `/`): the same format as `whatsnew-1.json`, but written by hand when a Dogr
+ * Desktop version is released, because the desktop app is not on the App Store (tools/whatsnew.mjs never reads or writes it).
+ */
+export const DESKTOP_WHATSNEW_FILE = "desktop-whatsnew-1.json";
 /** The format number of the "What's new" data file. A new format is a new file, so a page that only knows the old one keeps reading the old file. */
 export const WHATSNEW_SCHEMA = 1;
 /** The name of the "What's new" data file of a format (in `site/`, served at `/`), for example `whatsnew-1.json`. */
@@ -353,12 +366,13 @@ export function renderPage(template, values, code, { folder = HOME_FOLDER, compu
     code,
     name: escapeHtml(language.name),
     locale: language.locale,
-    // The page being written, and the home page, the "What's new" page and the Dogr Desktop page of this language (the pages link to each other).
+    // The page being written, and the home page, the "What's new" page, the Dogr Desktop page and its "What's new" page of this language (the pages link to each other).
     path: pathOf(code, folder),
     folder,
     home: pathOf(code, HOME_FOLDER),
     whatsnew: pathOf(code, WHATSNEW_FOLDER),
     desktop: pathOf(code, DESKTOP_FOLDER),
+    desktopWhatsnew: pathOf(code, DESKTOP_WHATSNEW_FOLDER),
     canonical: canonicalOf(code, folder),
     alternates: alternates(folder),
     languages: languageItems(code, folder),
@@ -468,10 +482,10 @@ const WHATSNEW_FILE_NAME = /^whatsnew-[1-9]\d*\.json$/;
  * `notes` is the text the App Store shows as "What's New" in each language, keyed by the language codes of this site; English is required.
  * @param {string} text The file's text.
  * @param {number} [schema] The format number the file's name promises; `"schema"` inside the file must say the same.
+ * @param {string} [file] The file's name, for the messages (the default is the app's `whatsnew-<schema>.json`).
  * @returns {string[]} What is wrong with it; empty when it is fine.
  */
-export function checkWhatsNew(text, schema = WHATSNEW_SCHEMA) {
-  const file = whatsNewName(schema);
+export function checkWhatsNew(text, schema = WHATSNEW_SCHEMA, file = whatsNewName(schema)) {
   let data;
   try {
     data = JSON.parse(text);
@@ -531,21 +545,33 @@ export function checkWhatsNewFolder(sourceDir) {
 }
 
 /**
- * The newest version in the "What's new" data file the page is built from (the home page shows it in the top bar).
- * @param {string} sourceDir The `site` folder; its file must have passed `checkWhatsNewFolder`.
- * @returns {string} A version such as `0.4`.
+ * Checks the data file of the "What's new" page of Dogr Desktop: it must exist and be good (the same rules as the app's file).
+ * @param {string} sourceDir The `site` folder.
+ * @returns {string[]} What is wrong; empty when all is fine.
  */
-export function latestWhatsNew(sourceDir) {
-  return JSON.parse(readFileSync(join(sourceDir, whatsNewName()), "utf8")).versions[0].version;
+export function checkDesktopWhatsNew(sourceDir) {
+  const path = join(sourceDir, DESKTOP_WHATSNEW_FILE);
+  if (!existsSync(path)) return [`${DESKTOP_WHATSNEW_FILE}: missing`];
+  return checkWhatsNew(readFileSync(path, "utf8"), WHATSNEW_SCHEMA, DESKTOP_WHATSNEW_FILE);
 }
 
 /**
- * The sitemap: every language page of the home page and of the "What's new" page, each listing all its alternates.
+ * The newest version in a "What's new" data file the page is built from (the home page and the Dogr Desktop page show theirs in the top bar).
+ * @param {string} sourceDir The `site` folder; the file must have passed its check.
+ * @param {string} [file] The data file: the app's `whatsnew-1.json` by default, or `DESKTOP_WHATSNEW_FILE`.
+ * @returns {string} A version such as `0.4`.
+ */
+export function latestWhatsNew(sourceDir, file = whatsNewName()) {
+  return JSON.parse(readFileSync(join(sourceDir, file), "utf8")).versions[0].version;
+}
+
+/**
+ * The sitemap: every language page of the home page, of the "What's new" page and of the Dogr Desktop pages, each listing all its alternates.
  * @returns {string} The XML text.
  */
 export function sitemap() {
   const urls = [];
-  for (const folder of [HOME_FOLDER, WHATSNEW_FOLDER, DESKTOP_FOLDER]) {
+  for (const folder of [HOME_FOLDER, WHATSNEW_FOLDER, DESKTOP_FOLDER, DESKTOP_WHATSNEW_FOLDER]) {
     const links = LANGUAGES.map(({ code, html }) => `    <xhtml:link rel="alternate" hreflang="${html}" href="${canonicalOf(code, folder)}"/>`);
     links.push(`    <xhtml:link rel="alternate" hreflang="x-default" href="${ORIGIN}/${folder}"/>`);
     for (const { code } of LANGUAGES) urls.push(`  <url>\n    <loc>${canonicalOf(code, folder)}</loc>\n${links.join("\n")}\n  </url>`);
@@ -575,14 +601,17 @@ export function build({ sourceDir = join(ROOT, "site"), outDir = join(ROOT, "dis
   const template = readFileSync(join(sourceDir, "page.html"), "utf8");
   const whatsNewTemplate = readFileSync(join(sourceDir, WHATSNEW_TEMPLATE), "utf8");
   const desktopTemplate = readFileSync(join(sourceDir, DESKTOP_TEMPLATE), "utf8");
+  const desktopWhatsNewTemplate = readFileSync(join(sourceDir, DESKTOP_WHATSNEW_TEMPLATE), "utf8");
   const { strings, problems } = loadStrings(join(sourceDir, "i18n", "strings.csv"));
   // One table serves all the templates, so a text must be used by one of them (and every text a template asks for must exist).
-  problems.push(...checkStrings(strings, `${template}\n${whatsNewTemplate}\n${desktopTemplate}`));
+  problems.push(...checkStrings(strings, `${template}\n${whatsNewTemplate}\n${desktopTemplate}\n${desktopWhatsNewTemplate}`));
   problems.push(...checkUpdateRulesFolder(sourceDir));
   problems.push(...checkWhatsNewFolder(sourceDir));
+  problems.push(...checkDesktopWhatsNew(sourceDir));
   if (problems.length > 0) return { pages: [], problems };
-  // The newest version in the "What's new" data is the one the home page shows in its top bar.
+  // The newest version in the "What's new" data is the one the home page shows in its top bar; the Dogr Desktop page shows its own.
   const latest = latestWhatsNew(sourceDir);
+  const desktopLatest = latestWhatsNew(sourceDir, DESKTOP_WHATSNEW_FILE);
 
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
@@ -593,14 +622,16 @@ export function build({ sourceDir = join(ROOT, "site"), outDir = join(ROOT, "dis
     mkdirSync(join(outDir, code, WHATSNEW_FOLDER), { recursive: true });
     writeFileSync(join(outDir, code, WHATSNEW_FOLDER, "index.html"), renderPage(whatsNewTemplate, strings[code], code, { folder: WHATSNEW_FOLDER }));
     mkdirSync(join(outDir, code, DESKTOP_FOLDER), { recursive: true });
-    writeFileSync(join(outDir, code, DESKTOP_FOLDER, "index.html"), renderPage(desktopTemplate, strings[code], code, { folder: DESKTOP_FOLDER }));
+    writeFileSync(join(outDir, code, DESKTOP_FOLDER, "index.html"), renderPage(desktopTemplate, strings[code], code, { folder: DESKTOP_FOLDER, computed: { latest: desktopLatest } }));
+    mkdirSync(join(outDir, code, DESKTOP_WHATSNEW_FOLDER), { recursive: true });
+    writeFileSync(join(outDir, code, DESKTOP_WHATSNEW_FOLDER, "index.html"), renderPage(desktopWhatsNewTemplate, strings[code], code, { folder: DESKTOP_WHATSNEW_FOLDER }));
     pages.push(code);
   }
   for (const name of PLAIN_PAGES) {
     mkdirSync(join(outDir, name), { recursive: true });
     cpSync(join(sourceDir, "pages", `${name}.html`), join(outDir, name, "index.html"));
   }
-  for (const entry of [...STATIC_ENTRIES, ...whatsNewFiles(sourceDir)]) cpSync(join(sourceDir, entry), join(outDir, entry), { recursive: true });
+  for (const entry of [...STATIC_ENTRIES, ...whatsNewFiles(sourceDir), DESKTOP_WHATSNEW_FILE]) cpSync(join(sourceDir, entry), join(outDir, entry), { recursive: true });
   cpSync(join(ROOT, "lang.js"), join(outDir, "lang.js"));
   writeFileSync(join(outDir, "sitemap.xml"), sitemap());
   writeFileSync(join(outDir, "robots.txt"), robots());

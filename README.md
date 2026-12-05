@@ -393,11 +393,12 @@ twelve as the app).
 | `site/ios/update-rules-<n>.json` | The rules the iPhone app reads to decide how strongly to suggest an update (see below). `<n>` is the format number |
 | `site/whatsnew.html`, `site/whatsnew.js`, `site/whatsnew.mjs`, `site/whatsnew-<n>.json` | The "What's new" page (`/whatsnew`): the template (built once per language like the home page), the script that draws the list in the browser, the rules that script uses (splitting the notes, choosing a language), and the data file it draws from (see below). `<n>` is the format number |
 | `site/desktop.html`, `site/img/desktop-*.png` | The "Dogr Desktop" page (`/desktop`): the template (built once per language like the home page) and its three screenshots (see below) |
+| `site/desktop-whatsnew.html`, `site/desktop-whatsnew-1.json` | The "What's new" page of Dogr Desktop (`/desktop/whatsnew`): its template (the same as `whatsnew.html` with its own texts, keys `dwn.*`, and its own data file) and the data file, which has the same format as `whatsnew-<n>.json` but is written by hand (see "The What's new page of Dogr Desktop" below) |
 | `tools/whatsnew.mjs` | Keeps that data file up to date from the App Store and publishes the page (see below) |
 | `lang.js` | The twelve languages and the rules that pick one (cookie, then `Accept-Language`, then English; a country to a language). Used by the Worker, the build and the page |
 | `app-store.js` | The App Store address `/get` leads to (`APP_STORE_URL`). It is not in `worker.js` because a Worker must export only its handler: the current Cloudflare runtime refuses other exports, which also broke `wrangler dev` |
 | `desktop-download.js` | Where the desktop downloads come from: the public GitHub repository of the releases (`DESKTOP_REPOSITORY`), the three addresses and the kind of computer each is for (`DESKTOP_DOWNLOADS`), the address of each small file (`desktopFileUrl`: `update/` for a Mac, `download/` for Windows) and its reading (`desktopPackageUrl`). Its own file for the same reason as `app-store.js` |
-| `build-site.mjs` | Builds `dist/` (git-ignored): one page per language at `/<code>/`, `/<code>/whatsnew/` and `/<code>/desktop/`, `sitemap.xml`, `robots.txt` and the files above. It refuses to build when a language lacks a key, has a key too many, an empty text, other markup than English or another number |
+| `build-site.mjs` | Builds `dist/` (git-ignored): one page per language at `/<code>/`, `/<code>/whatsnew/`, `/<code>/desktop/` and `/<code>/desktop/whatsnew/`, `sitemap.xml`, `robots.txt` and the files above. It refuses to build when a language lacks a key, has a key too many, an empty text, other markup than English or another number |
 | `worker.js` | Answers `/setup.sh` (passes through the script on the `main` branch of this repository, kept for 60 seconds; anything that does not start with `#!/bin/sh` becomes an error status, so a broken answer never reaches `\| sh`), `/`, `/whatsnew` and `/desktop` (send the visitor to the page in their language), `/get` (a temporary redirect to the app's page in the App Store, `APP_STORE_URL` of `app-store.js`; the download badges and the QR code of the home page point here, so the target can change without making the code again) `/get/mac` and `/get/mac-intel` (a temporary redirect to the newest Mac disk image for Apple Silicon and for Intel, see below) and `/_geo` (a language suggested by the country of the request, nothing else) |
 | `wrangler.jsonc` | Names the Worker `dogr-site`, runs `node build-site.mjs` before every deploy, serves `dist/`, sends only `/setup.sh`, `/`, `/get`, `/get/mac`, `/get/mac-intel`, `/_geo`, `/whatsnew`, `/whatsnew/`, `/desktop` and `/desktop/` to `worker.js`, and attaches the domain `dogr.dev` |
 
@@ -455,6 +456,19 @@ ahead (layouts, JavaScript mods, a command palette, Linux and Windows) are in th
 `site/i18n/strings.csv` (the build refuses a language that lacks a number the English text has). The three screenshots are real windows of
 the desktop app, taken from a scratch session (its own herdr-core session, a scratch settings folder and made-up projects with
 a fake agent that only prints a script), so they show nobody's real folders; retake them when the look of the app changes.
+
+#### The "What's new" page of Dogr Desktop
+
+`https://dogr.dev/desktop/whatsnew` (a page per language, chosen like the others) lists what each version of Dogr Desktop changed, newest first.
+It is drawn by the same script as `/whatsnew` (`site/whatsnew.js`), but from its own data file, `site/desktop-whatsnew-1.json`,
+served at `/desktop-whatsnew-1.json`. The Dogr Desktop page shows the newest version of that file in a pill in its top bar (`v0.2.2  What's new`),
+and the pill leads to this page; the home page keeps showing the iPhone app's version. The format is the one described above (a version, and a
+text per language: a summary line, a blank line, then lines that start with `•`; English is required), and `node build-site.mjs`
+refuses a file that is not valid. Unlike `whatsnew-1.json` it is **not** produced by `tools/whatsnew.mjs` (the desktop app is not on the App
+Store, so there is nothing to read the notes from): when a version is released, add its entry at the top of the file by hand, in all twelve
+languages, run `sh tests/run.sh` (or `node --test tests/*.test.mjs`) and deploy with `npx wrangler@4 deploy`. The version is the one in the
+release (`0.2.2`, three numbers). There is no date. The notes of each release are also on its page in the public releases repository, but the
+site does not read them.
 
 The iPhone app's update reminder reads a small public file, `https://dogr.dev/ios/update-rules-1.json`, and only when the App
 Store has a newer version than the one installed (at most once a day). It sends nothing from the phone: no account, no version, no
@@ -567,6 +581,7 @@ The site has its own tests (the language rules, the string table and its checks,
 | The same page in the real Worker runtime and a browser: English at 1280 pixels and Chinese at phone size (hero, why, features, both tables, download card, no sideways scrolling), the home page's top bar in English, German, Russian and French at 1280 and 1040 pixels | `npx wrangler@4 dev --local`, a browser driven by playwright-cli, 2026-12-04 |
 | That the numbers on the page are the ones in the desktop app's `docs/design.md`, and that Herdr's current release behaves as the table says | The first by reading, 2026-12-04. The second: not yet. The Herdr side comes from the code Dogr started from (the first cell of the speed table says so); the page makes no claim about the newest release. |
 | `/get/mac` and `/get/mac-intel` with the real update files of the first stable release (v0.2.0): the Worker run locally answered 302 to the `.dmg` of each kind of Mac, and both addresses answered 200 with the sizes the update files give (16151994 and 17422863 bytes) | `npx wrangler@4 dev --local` reading the real files from GitHub, then `curl -sIL`, 2026-12-04 |
+| The "What's new" page of Dogr Desktop: complete and linked in all twelve languages, the pill on the Dogr Desktop page, the route `/desktop/whatsnew`, the check of the data file and that it has a text in every language | Checked by the tests (2026-12-05). Not yet seen in a browser; not deployed until the owner says so |
 | The deployed site (Worker version `67cdea9e`): `/desktop` and `/de/desktop/` answer 200, `/get/mac` and `/get/mac-intel` answer 302 to the `.dmg` of the v0.2.0 release of each kind of Mac, the screenshots and the sitemap are served, and the page has no text about the newest Herdr release | `npx wrangler@4 deploy`, then `curl` on `https://dogr.dev`, 2026-12-04 |
 | The opening of a downloaded disk image on a Mac, and the page in a browser on the live address | Not yet (the page was looked at in a browser only through `wrangler dev`) |
 | Windows | Not supported. Use Collie's own Windows guide. |

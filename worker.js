@@ -9,6 +9,7 @@
 //   /          the home page: picks a language (what the visitor picked, else the browser's, else English) and answers with it.
 //   /whatsnew (and /whatsnew/)  the "What's new" page, which has a page per language like the home page: chosen the same way.
 //   /desktop (and /desktop/)    the Dogr Desktop page, which has a page per language like the home page: chosen the same way.
+//   /desktop/whatsnew (and with a slash)  the "What's new" page of the Dogr Desktop app, a page per language, chosen the same way.
 //   /_geo      tells the page which language people in the visitor's country usually read, for the "Suggested" part of its menu.
 // TEST:tests/site.test.mjs
 
@@ -26,7 +27,7 @@ const CACHE_SECONDS = 60;
  * The addresses that answer with the page of the visitor's language, and where that page lives in each language folder.
  * The "What's new" page answers with and without the closing slash. TEST:tests/site.test.mjs[worker: the home page]
  */
-const LANGUAGE_PAGES = { "/": "", "/whatsnew": "whatsnew/", "/whatsnew/": "whatsnew/", "/desktop": "desktop/", "/desktop/": "desktop/" };
+const LANGUAGE_PAGES = { "/": "", "/whatsnew": "whatsnew/", "/whatsnew/": "whatsnew/", "/desktop": "desktop/", "/desktop/": "desktop/", "/desktop/whatsnew": "desktop/whatsnew/", "/desktop/whatsnew/": "desktop/whatsnew/" };
 /** The first line a real script has. Anything else (an HTML error page, say) must never reach `| sh`. */
 const SHEBANG = "#!/bin/sh";
 

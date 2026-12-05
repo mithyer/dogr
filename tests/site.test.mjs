@@ -11,11 +11,14 @@ import { fileURLToPath } from "node:url";
 
 import {
   DESKTOP_FOLDER,
+  DESKTOP_WHATSNEW_FILE,
+  DESKTOP_WHATSNEW_FOLDER,
   PLAIN_PAGES,
   UPDATE_RULES_DIR,
   WHATSNEW_FOLDER,
   build,
   canonicalOf,
+  checkDesktopWhatsNew,
   checkStrings,
   checkUpdateRules,
   checkUpdateRulesFolder,
@@ -51,6 +54,8 @@ const TEMPLATE = readFileSync(join(ROOT, "site", "page.html"), "utf8");
 const WHATSNEW_TEMPLATE = readFileSync(join(ROOT, "site", "whatsnew.html"), "utf8");
 /** The template of the Dogr Desktop page (/desktop); it shares the strings table with the home page too. */
 const DESKTOP_TEMPLATE = readFileSync(join(ROOT, "site", "desktop.html"), "utf8");
+/** The template of the "What's new" page of Dogr Desktop (/desktop/whatsnew); it shares the strings table too. */
+const DESKTOP_WHATSNEW_TEMPLATE = readFileSync(join(ROOT, "site", "desktop-whatsnew.html"), "utf8");
 const STRINGS_FILE = join(ROOT, "site", "i18n", "strings.csv");
 
 // The five pictures are the current App Store scenes, with descriptions for their actual contents.
@@ -453,7 +458,7 @@ describe("the real site", () => {
     const { strings, problems } = loadStrings(STRINGS_FILE);
     assert.deepEqual(problems, []);
     // The table serves all the templates, so a key is "used" when any of them asks for it.
-    assert.deepEqual(checkStrings(strings, `${TEMPLATE}\n${WHATSNEW_TEMPLATE}\n${DESKTOP_TEMPLATE}`), []);
+    assert.deepEqual(checkStrings(strings, `${TEMPLATE}\n${WHATSNEW_TEMPLATE}\n${DESKTOP_TEMPLATE}\n${DESKTOP_WHATSNEW_TEMPLATE}`), []);
   });
 
   const result = build({ outDir: out });
@@ -639,6 +644,62 @@ describe("the real site", () => {
     }
   });
 
+  // The Dogr Desktop page shows its newest version in a pill that leads to its own What's new page. TEST:tests/site.test.mjs[the Dogr Desktop What's new page]
+  test("every language has its own Dogr Desktop What's new page, complete and linked to the others", () => {
+    for (const { code, html, name } of LANGUAGES) {
+      const page = readFileSync(join(out, code, "desktop", "whatsnew", "index.html"), "utf8");
+      assert.ok(page.includes(`<html lang="${html}">`), code);
+      assert.ok(!page.includes("{{") && !page.includes("<!--"), `${code}: nothing is left of the template`);
+      assert.equal((page.match(/rel="alternate" hreflang=/g) ?? []).length, 13, `${code}: 12 languages and x-default`);
+      assert.ok(page.includes('hreflang="x-default" href="https://dogr.dev/desktop/whatsnew/"'), `${code}: x-default`);
+      assert.ok(page.includes(`<link rel="canonical" href="${canonicalOf(code, DESKTOP_WHATSNEW_FOLDER)}">`), `${code}: canonical`);
+      assert.ok(page.includes(`href="/${code}/desktop/whatsnew/" lang="${html}"`), `${code}: its own entry of the menu`);
+      assert.ok(page.includes('href="/en/desktop/whatsnew/" lang="en"'), `${code}: English is always one click away`);
+      assert.ok(page.includes(`data-folder="desktop/whatsnew/"`) && page.includes(`data-current="${code}"`), `${code}: page.js knows which page the menu is on`);
+      assert.ok(page.includes(`<span>${name}</span>`), `${code}: the button shows the language name`);
+      // The way back leads to the Dogr Desktop page, and the script reads the desktop data file, not the app's.
+      assert.ok(page.includes(`<a href="/${code}/desktop/">`), `${code}: the way back to the Dogr Desktop page of this language`);
+      assert.ok(page.includes('data-src="/desktop-whatsnew-1.json"') && !page.includes('data-src="/whatsnew-1.json"') && page.includes(`data-lang="${code}"`), `${code}: the data file and the language`);
+      assert.ok(/data-loading="[^"]+" data-error="[^"]+" data-latest="[^"]+" data-older="[^"]+"/.test(page), `${code}: the texts the script draws`);
+      assert.ok(page.includes('<script type="module" src="/whatsnew.js">'), `${code}: the script`);
+    }
+  });
+
+  test("the Dogr Desktop page shows its newest version in a pill that leads to its What's new page", () => {
+    const newest = latestWhatsNew(join(ROOT, "site"), DESKTOP_WHATSNEW_FILE);
+    for (const { code } of LANGUAGES) {
+      const page = readFileSync(join(out, code, "desktop", "index.html"), "utf8");
+      assert.ok(new RegExp(`<a class="pill" href="/${code}/desktop/whatsnew/"[^>]*><span class="ver">v${newest.replace(/\./g, "\\.")}</span>`).test(page), `${code}: the pill`);
+    }
+    // The home page keeps showing the version of the app on the App Store, not the desktop one.
+    const home = readFileSync(join(out, "en", "index.html"), "utf8");
+    assert.ok(home.includes(`<span class="ver">v${latestWhatsNew(join(ROOT, "site"))}</span>`));
+  });
+
+  test("the Dogr Desktop notes are copied unchanged to /, are good, and say something in all twelve languages", () => {
+    const source = readFileSync(join(ROOT, "site", DESKTOP_WHATSNEW_FILE), "utf8");
+    assert.equal(readFileSync(join(out, DESKTOP_WHATSNEW_FILE), "utf8"), source);
+    assert.deepEqual(checkDesktopWhatsNew(join(ROOT, "site")), []);
+    const data = JSON.parse(source);
+    assert.ok(data.versions.length >= 2);
+    for (const entry of data.versions) {
+      assert.deepEqual(Object.keys(entry.notes).sort(), LANGUAGES.map((language) => language.code).sort(), `${entry.version}: a text in every language`);
+      // Every text is a summary line, a blank line and bullet lines, which is what the page draws.
+      for (const [code, note] of Object.entries(entry.notes)) assert.match(note, /^[^\n•]+\n\n•[^\n]+(\n•[^\n]+)*$/, `${entry.version} ${code}`);
+    }
+  });
+
+  test("the check of the Dogr Desktop notes wants the file and names it in the messages", () => {
+    const site = mkdtempSync(join(tmpdir(), "dogr-desktop-notes-"));
+    try {
+      assert.match(checkDesktopWhatsNew(site)[0], /desktop-whatsnew-1\.json: missing/);
+      writeFileSync(join(site, DESKTOP_WHATSNEW_FILE), '{"schema":1,"versions":[{"version":"0.2","notes":{"de":"Neun"}}]}');
+      assert.match(checkDesktopWhatsNew(site)[0], /desktop-whatsnew-1\.json: versions\[0\]: "notes" needs an English text/);
+    } finally {
+      rmSync(site, { recursive: true, force: true });
+    }
+  });
+
   test("the data file is copied unchanged to / and the home page names the same newest version", () => {
     const source = readFileSync(join(ROOT, "site", "whatsnew-1.json"), "utf8");
     assert.equal(readFileSync(join(out, "whatsnew-1.json"), "utf8"), source);
@@ -647,8 +708,10 @@ describe("the real site", () => {
 
   test("the sitemap lists every language and the robots file names it", () => {
     const text = sitemap();
-    // The home page, the "What's new" page and the Dogr Desktop page of every language, then the plain pages.
-    assert.equal((text.match(/<loc>/g) ?? []).length, 12 + 12 + 12 + PLAIN_PAGES.length);
+    // The home page, the "What's new" page, the Dogr Desktop page and its "What's new" page of every language, then the plain pages.
+    assert.equal((text.match(/<loc>/g) ?? []).length, 12 + 12 + 12 + 12 + PLAIN_PAGES.length);
+    assert.ok(text.includes("<loc>https://dogr.dev/desktop/whatsnew/</loc>") && text.includes("<loc>https://dogr.dev/de/desktop/whatsnew/</loc>"));
+    assert.ok(!text.includes("<loc>https://dogr.dev/en/desktop/whatsnew/</loc>"), "English is listed once, at the address without a language");
     assert.ok(text.includes("<loc>https://dogr.dev/desktop/</loc>") && text.includes("<loc>https://dogr.dev/de/desktop/</loc>"));
     assert.ok(!text.includes("<loc>https://dogr.dev/en/desktop/</loc>"), "English is listed once, at the address without a language");
     assert.ok(text.includes("<loc>https://dogr.dev/whatsnew/</loc>") && text.includes("<loc>https://dogr.dev/de/whatsnew/</loc>"));
@@ -812,6 +875,19 @@ describe("worker: the home page", () => {
   test("only GET and HEAD are answered on /whatsnew", async () => {
     assert.equal((await worker.fetch(homeRequest({}, { method: "POST", path: "/whatsnew" }), files())).status, 405);
     assert.equal((await worker.fetch(homeRequest({}, { method: "HEAD", path: "/whatsnew" }), files())).status, 200);
+  });
+
+  // The "What's new" page of Dogr Desktop is chosen the same way, one folder deeper. TEST:tests/site.test.mjs[the Dogr Desktop What's new page]
+  test("/desktop/whatsnew gives the English page itself, and sends other languages to their own", async () => {
+    for (const path of ["/desktop/whatsnew", "/desktop/whatsnew/"]) {
+      const env = files();
+      const answer = await worker.fetch(homeRequest({}, { path }), env);
+      assert.equal(answer.status, 200, path);
+      assert.deepEqual(env.asked, ["/en/desktop/whatsnew/"], path);
+    }
+    const german = await worker.fetch(homeRequest({ "accept-language": "de" }, { path: "/desktop/whatsnew?from=pill" }), files());
+    assert.equal(german.status, 302);
+    assert.equal(german.headers.get("location"), "/de/desktop/whatsnew/?from=pill");
   });
 
   // The Dogr Desktop page is chosen the same way, in its own folder of every language. TEST:tests/site.test.mjs[the Dogr Desktop page]

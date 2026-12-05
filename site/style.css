@@ -76,6 +76,8 @@ a.pill .hint { font-weight: 600; padding-left: 8px; border-left: 2px solid rgba(
 a.pill .hint::after { content: "\203A"; content: "\203A" / ""; margin-left: 5px; font-weight: 700; }
 /* The top bar of a page without a menu of sections (What's new): the name at the left, the language menu at the right. */
 .top.simple .lang { margin-left: auto; }
+/* The top bar of the Dogr Desktop page: the name, the version pill (it pushes the rest to the right) and the language menu. */
+.top.dtbar .pill { margin-left: auto; }
 
 /* ----- hero ----- */
 .hero { padding: 40px 0 72px; }
