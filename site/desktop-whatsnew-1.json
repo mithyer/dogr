@@ -2,6 +2,74 @@
   "schema": 1,
   "versions": [
     {
+      "version": "0.2.6",
+      "notes": {
+        "en": "Branch hints float beside cards and rows, including folded cards. Idle dots now have matching borders.\n\n• Branch hints now appear in a floating bubble beside workspace cards and rows instead of expanding the list. Folded cards show the hint too.\n• The first idle dot in a stack now has the same border as the other dots.",
+        "de": "Branch-Hinweise schweben neben Karten und Zeilen, auch eingeklappten Karten. Gleiche Ränder für inaktive Punkte.\n\n• Branch-Hinweise erscheinen jetzt als schwebende Blase neben Arbeitsbereichskarten und Zeilen, ohne die Liste zu vergrößern. Das gilt auch für eingeklappte Karten.\n• Der erste inaktive Punkt eines Stapels hat nun denselben Rand wie die übrigen Punkte.",
+        "es": "La rama aparece junto a tarjetas y filas, incluso plegadas. Los puntos inactivos tienen bordes uniformes.\n\n• La rama aparece en una burbuja junto a las tarjetas y filas del espacio de trabajo, sin ampliar la lista. También funciona en tarjetas plegadas.\n• El primer punto inactivo de una pila ahora tiene el mismo borde que los demás.",
+        "ko": "접힌 카드를 포함해 카드와 행 옆에 브랜치 힌트가 표시됩니다. 대기 상태 점의 테두리도 통일했습니다.\n\n• 브랜치 힌트가 목록 크기를 바꾸지 않고 작업 공간 카드와 행 옆의 말풍선에 표시됩니다. 접힌 카드에서도 볼 수 있습니다.\n• 겹쳐진 대기 상태 점 중 첫 번째 점의 테두리를 다른 점과 같게 맞췄습니다.",
+        "ja": "折りたたんだカードも含め、カードや行の横にブランチ情報を表示します。待機中の点の枠線も統一しました。\n\n• ブランチ情報をワークスペースのカードや行の横に吹き出しで表示するようになりました。リストの大きさは変わらず、折りたたんだカードでも確認できます。\n• 重なった待機中の点の先頭にも、ほかの点と同じ枠線を付けました。",
+        "zh": "分支提示现在悬浮在卡片和条目旁，折叠卡片也能查看。空闲状态圆点的边框更加一致。\n\n• 分支信息改为显示在工作区卡片和条目旁的悬浮气泡中，不再撑开列表；折叠卡片也能查看。\n• 叠放的空闲状态圆点中，第一个圆点现在与其他圆点使用相同的边框。",
+        "zh-tw": "分支提示現在懸浮在卡片和項目旁，摺疊卡片也能查看。閒置狀態圓點的邊框更加一致。\n\n• 分支資訊改為顯示在工作區卡片和項目旁的懸浮氣泡中，不再撐開清單；摺疊卡片也能查看。\n• 堆疊的閒置狀態圓點中，第一個圓點現在與其他圓點使用相同的邊框。",
+        "ru": "Ветку видно рядом с карточками и строками, даже у свёрнутых карточек. Границы точек ожидания теперь одинаковы.\n\n• Подсказка о ветке теперь появляется во всплывающей плашке рядом с карточками и строками рабочих пространств, не расширяя список. Работает и для свёрнутых карточек.\n• Первая точка ожидания в стопке теперь имеет такую же границу, как остальные.",
+        "it": "Il ramo appare accanto a schede e righe, anche alle schede chiuse. Bordi uniformi per i punti inattivi.\n\n• Il ramo appare in un fumetto accanto alle schede e alle righe degli spazi di lavoro, senza allargare l'elenco. Funziona anche con le schede chiuse.\n• Il primo punto inattivo di una pila ora ha lo stesso bordo degli altri.",
+        "fr": "La branche s'affiche près des cartes et lignes, même repliées. Les points inactifs ont des bordures uniformes.\n\n• La branche apparaît dans une bulle à côté des cartes et lignes des espaces de travail, sans agrandir la liste. Cela fonctionne aussi pour les cartes repliées.\n• Le premier point inactif d'une pile a désormais la même bordure que les autres.",
+        "pt": "A branch aparece ao lado de cartões e linhas, inclusive cartões recolhidos. Bordas iguais nos pontos inativos.\n\n• A branch aparece em um balão ao lado dos cartões e linhas dos espaços de trabalho, sem ampliar a lista. Também funciona nos cartões recolhidos.\n• O primeiro ponto inativo de uma pilha agora tem a mesma borda dos demais.",
+        "tr": "Dal ipuçları, daraltılmış kartlar dahil kart ve satırların yanında görünür. Boştaki noktaların kenarları eşitlendi.\n\n• Dal ipuçları, listeyi büyütmeden çalışma alanı kartları ve satırlarının yanındaki balonda görünür. Daraltılmış kartlarda da çalışır.\n• Bir yığındaki ilk boşta durum noktasının kenarlığı artık diğerleriyle aynıdır."
+      }
+    },
+    {
+      "version": "0.2.5",
+      "notes": {
+        "en": "Cleaner workspace cards: stacked idle dots, fewer repeated details, and branch information shown on hover.\n\n• Workspace cards stack idle status dots and avoid repeating details already shown by their only pane.\n• A card's branch and each row's secondary details appear while the pointer is over them, keeping the list compact.",
+        "de": "Übersichtlichere Karten: gruppierte Ruhepunkte, weniger doppelte Angaben und Zweiginfos beim Darüberzeigen.\n\n• Arbeitsbereichskarten stapeln inaktive Statuspunkte und wiederholen keine Details, die bereits im einzigen Terminalbereich stehen.\n• Der Branch einer Karte und zusätzliche Zeilendetails erscheinen beim Darüberfahren mit dem Mauszeiger. So bleibt die Liste kompakt.",
+        "es": "Tarjetas más claras: puntos inactivos agrupados, menos datos repetidos y ramas al pasar el cursor.\n\n• Las tarjetas del espacio de trabajo apilan los puntos inactivos y no repiten los detalles que ya muestra su único panel.\n• La rama de una tarjeta y los detalles secundarios de cada fila aparecen al pasar el puntero, para mantener la lista compacta.",
+        "ko": "유휴 상태 점을 모으고 중복 정보를 줄였습니다. 포인터를 올리면 브랜치와 자세한 정보가 표시됩니다.\n\n• 작업 공간 카드에서 대기 상태 점을 겹쳐 표시하고, 창이 하나뿐일 때 이미 보이는 정보를 반복하지 않습니다.\n• 카드의 브랜치와 각 행의 보조 정보는 포인터를 올리면 표시되어 목록이 더 간결해집니다.",
+        "ja": "待機中の点をまとめ、重複情報を削減。ポインターを重ねるとブランチや詳細を表示します。\n\n• ワークスペースのカードでは待機中の点を重ねて表示し、ペインが一つだけの場合は同じ情報を繰り返し表示しません。\n• カードのブランチや各行の補足情報は、ポインタを重ねたときに表示されるため、リストがすっきりします。",
+        "zh": "工作区卡片更简洁：空闲状态点集中显示，减少重复信息，移入指针时显示分支和详情。\n\n• 工作区卡片会叠放空闲状态圆点；只有一个窗格时，不再重复显示窗格里已有的信息。\n• 卡片的分支和各行的辅助信息改为悬停时显示，让列表更紧凑。",
+        "zh-tw": "工作區卡片更簡潔：閒置狀態點集中顯示，減少重複資訊，移入指標時顯示分支與詳情。\n\n• 工作區卡片會堆疊閒置狀態圓點；只有一個窗格時，不再重複顯示窗格裡已有的資訊。\n• 卡片的分支和各列的輔助資訊改為游標停留時顯示，讓清單更緊湊。",
+        "ru": "Карточки стали проще: точки бездействия сгруппированы, меньше повторов, ветка и детали видны при наведении.\n\n• Карточки рабочих пространств складывают точки ожидания в стопку и не повторяют сведения, уже показанные в единственной панели.\n• Ветка карточки и дополнительные сведения в строках появляются при наведении указателя, сохраняя список компактным.",
+        "it": "Schede più chiare: punti inattivi raggruppati, meno dati ripetuti e dettagli del ramo al passaggio del puntatore.\n\n• Le schede degli spazi di lavoro impilano i punti inattivi e non ripetono i dettagli già visibili nel loro unico riquadro.\n• Il ramo della scheda e i dettagli secondari delle righe appaiono al passaggio del puntatore, mantenendo compatto l'elenco.",
+        "fr": "Cartes plus claires : points inactifs regroupés, moins de répétitions et branche visible au survol.\n\n• Les cartes des espaces de travail empilent les points inactifs et ne répètent pas les détails déjà affichés dans leur unique volet.\n• La branche d'une carte et les détails secondaires des lignes apparaissent au survol, pour garder une liste compacte.",
+        "pt": "Cartões mais claros: pontos inativos agrupados, menos dados repetidos e detalhes do ramo ao passar o cursor.\n\n• Os cartões dos espaços de trabalho empilham os pontos inativos e não repetem detalhes já mostrados no único painel.\n• A branch do cartão e os detalhes secundários de cada linha aparecem ao passar o ponteiro, mantendo a lista compacta.",
+        "tr": "Daha sade kartlar: boşta noktaları bir arada, daha az tekrar ve imleç üzerindeyken dal bilgileri.\n\n• Çalışma alanı kartları boşta durum noktalarını üst üste gösterir ve tek bölmede zaten görünen bilgileri yinelemez.\n• Kartın dalı ve satırların ek bilgileri, listeyi sade tutmak için işaretçi üzerine geldiğinde görünür."
+      }
+    },
+    {
+      "version": "0.2.4",
+      "notes": {
+        "en": "Update reminders can now show a short summary of what changed.\n\n• Update reminders can now show a short explanation of what changed, in the interface language.\n• Full release notes stay separate on the release page, available from the existing link.",
+        "de": "Update-Hinweise können jetzt eine kurze Zusammenfassung der Änderungen anzeigen.\n\n• Update-Hinweise können jetzt eine kurze Erklärung der Änderungen in der Sprache der Oberfläche anzeigen.\n• Die vollständigen Versionshinweise bleiben getrennt auf der Release-Seite und sind über den vorhandenen Link erreichbar.",
+        "es": "Los avisos de actualización ahora pueden mostrar un breve resumen de los cambios.\n\n• Los avisos de actualización pueden mostrar un resumen de los cambios en el idioma de la interfaz.\n• Las notas completas siguen separadas en la página de la versión, accesible desde el enlace existente.",
+        "ko": "이제 업데이트 알림에 변경 사항을 짧게 요약해 표시할 수 있습니다.\n\n• 업데이트 알림에 인터페이스 언어로 된 짧은 변경 설명을 표시할 수 있습니다.\n• 자세한 변경 사항은 기존 링크로 열 수 있는 릴리스 페이지에 따로 유지됩니다.",
+        "ja": "アップデート通知に変更内容の短い概要を表示できるようになりました。\n\n• 更新のお知らせに、画面の言語で短い変更説明を表示できるようになりました。\n• 詳しい更新内容は引き続きリリースページに分けて掲載し、従来のリンクから開けます。",
+        "zh": "更新提醒现在可以显示简要的更新说明。\n\n• 升级提醒现在可以显示简要更新说明，并跟随界面语言。\n• 详细更新内容仍单独保留在发布页，可通过原有链接打开。",
+        "zh-tw": "更新提醒現在可以顯示簡短的更新說明。\n\n• 升級提醒現在可以顯示簡要更新說明，並跟隨介面語言。\n• 詳細更新內容仍單獨保留在發佈頁，可透過原有連結開啟。",
+        "ru": "В уведомлении об обновлении теперь может быть краткое описание изменений.\n\n• Уведомление об обновлении теперь может показывать краткое описание изменений на языке интерфейса.\n• Подробные примечания остаются на отдельной странице выпуска, доступной по прежней ссылке.",
+        "it": "Gli avvisi di aggiornamento ora possono mostrare un breve riepilogo delle modifiche.\n\n• Gli avvisi di aggiornamento possono mostrare una breve descrizione delle novità nella lingua dell'interfaccia.\n• Le note complete restano separate nella pagina della versione, raggiungibile dal collegamento esistente.",
+        "fr": "Les rappels de mise à jour peuvent désormais afficher un bref résumé des changements.\n\n• Les rappels de mise à jour peuvent afficher un bref résumé des changements dans la langue de l'interface.\n• Les notes complètes restent séparées sur la page de la version, accessible par le lien existant.",
+        "pt": "Os avisos de atualização agora podem mostrar um breve resumo das alterações.\n\n• Os avisos de atualização podem mostrar um breve resumo das mudanças no idioma da interface.\n• As notas completas continuam separadas na página da versão, acessível pelo link existente.",
+        "tr": "Güncelleme bildirimleri artık değişikliklerin kısa bir özetini gösterebilir.\n\n• Güncelleme bildirimleri artık arayüz dilinde kısa bir değişiklik özeti gösterebilir.\n• Ayrıntılı sürüm notları, mevcut bağlantıyla açılan sürüm sayfasında ayrı olarak kalır."
+      }
+    },
+    {
+      "version": "0.2.3",
+      "notes": {
+        "en": "Official update packages install correctly again.\n\n• Fixed official update packages being rejected as untrusted because they include the third-party notices file.\n• If an older version rejects the official package, install the new version manually once. Later updates can use the in-app flow.",
+        "de": "Offizielle Update-Pakete lassen sich wieder korrekt installieren.\n\n• Offizielle Update-Pakete werden nicht mehr wegen der enthaltenen Drittanbieter-Hinweise als nicht vertrauenswürdig abgelehnt.\n• Lehnt eine ältere Version das offizielle Paket ab, installiere die neue Version einmal manuell. Danach sind Updates in der App möglich.",
+        "es": "Los paquetes oficiales de actualización vuelven a instalarse correctamente.\n\n• Los paquetes oficiales de actualización ya no se rechazan por incluir el archivo de avisos de terceros.\n• Si una versión anterior rechaza el paquete oficial, instala manualmente la nueva versión una vez. Después podrás actualizar desde la aplicación.",
+        "ko": "공식 업데이트 패키지를 다시 정상적으로 설치할 수 있습니다.\n\n• 타사 고지 파일이 포함되어 있다는 이유로 공식 업데이트 패키지를 신뢰할 수 없다고 거부하던 문제를 수정했습니다.\n• 이전 버전에서 공식 패키지가 거부되면 새 버전을 한 번 수동으로 설치하세요. 이후에는 앱 내 업데이트를 사용할 수 있습니다.",
+        "ja": "公式の更新パッケージを正しくインストールできるようになりました。\n\n• サードパーティの通知ファイルを含むために、公式の更新パッケージが信頼できないとして拒否される問題を修正しました。\n• 旧バージョンが公式パッケージを拒否する場合は、新しいバージョンを一度手動でインストールしてください。その後はアプリ内で更新できます。",
+        "zh": "官方更新包恢复正常安装。\n\n• 修复官方更新包因包含第三方声明文件而被误判为不可信、无法安装的问题。\n• 如果旧版拒绝官方更新包，请手动安装一次新版本；之后即可正常使用应用内升级。",
+        "zh-tw": "官方更新套件恢復正常安裝。\n\n• 修復官方更新套件因包含第三方聲明檔案而被誤判為不可信、無法安裝的問題。\n• 如果舊版拒絕官方更新套件，請手動安裝一次新版本；之後即可正常使用應用程式內升級。",
+        "ru": "Официальные пакеты обновления снова устанавливаются корректно.\n\n• Исправлено отклонение официальных пакетов обновления как недоверенных из-за файла уведомлений о сторонних компонентах.\n• Если старая версия отклоняет официальный пакет, один раз установите новую версию вручную. Затем можно обновляться из приложения.",
+        "it": "I pacchetti ufficiali di aggiornamento si installano di nuovo correttamente.\n\n• I pacchetti ufficiali non vengono più rifiutati come non attendibili perché includono il file delle note sui componenti di terze parti.\n• Se una vecchia versione rifiuta il pacchetto ufficiale, installa una volta la nuova versione manualmente. Gli aggiornamenti successivi possono avvenire dall'app.",
+        "fr": "Les paquets officiels de mise à jour s'installent à nouveau correctement.\n\n• Les paquets officiels ne sont plus rejetés comme non fiables à cause du fichier d'avis sur les composants tiers.\n• Si une ancienne version refuse le paquet officiel, installez une fois la nouvelle version manuellement. Les mises à jour suivantes pourront se faire dans l'application.",
+        "pt": "Os pacotes oficiais de atualização voltam a ser instalados corretamente.\n\n• Os pacotes oficiais de atualização não são mais rejeitados como não confiáveis por incluírem o arquivo de avisos de terceiros.\n• Se uma versão antiga rejeitar o pacote oficial, instale a nova versão manualmente uma vez. Depois, as atualizações poderão ser feitas pelo aplicativo.",
+        "tr": "Resmî güncelleme paketleri yeniden doğru şekilde kuruluyor.\n\n• Resmî güncelleme paketlerinin üçüncü taraf bildirim dosyasını içerdikleri için güvenilmez sayılıp reddedilmesi düzeltildi.\n• Eski sürüm resmî paketi reddederse yeni sürümü bir kez elle kurun. Sonraki güncellemeleri uygulama içinden yapabilirsiniz."
+      }
+    },
+    {
       "version": "0.2.2",
       "notes": {
         "en": "One search panel to jump anywhere, run a command or find text in a terminal.\n\n• Go to: press Cmd+P (Ctrl+Shift+O on Windows) and type a few letters of the name, folder or branch of a machine, workspace, worktree, tab, pane or agent. The same list also finds your quick commands, such as lazygit, and starts them.\n• Commands: press Cmd+Shift+P (Ctrl+Shift+P) to split, float, close, change the text size, fold the columns and more. The ones you used last come first.\n• Find: the find bar of a terminal now lives in this panel (Cmd+F, Ctrl+Shift+F). It lists the lines around the matches, and a click jumps to that match.\n• Switch between the three pages with Tab and Shift+Tab.\n• New magnifier buttons: the one in the top right corner of the window opens Go to, and the one on the line of every pane opens Find for that pane.\n• On Windows, Ctrl+V now pastes text into the terminal. A switch in the settings turns it off.\n• Fixed an open panel acting on a pane that had just closed.",

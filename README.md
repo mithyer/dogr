@@ -461,7 +461,7 @@ a fake agent that only prints a script), so they show nobody's real folders; ret
 
 `https://dogr.dev/desktop/whatsnew` (a page per language, chosen like the others) lists what each version of Dogr Desktop changed, newest first.
 It is drawn by the same script as `/whatsnew` (`site/whatsnew.js`), but from its own data file, `site/desktop-whatsnew-1.json`,
-served at `/desktop-whatsnew-1.json`. The Dogr Desktop page shows the newest version of that file in a pill in its top bar (`v0.2.2  What's new`),
+served at `/desktop-whatsnew-1.json`. The Dogr Desktop page shows the newest version of that file in a pill in its top bar (`v0.2.6  What's new`),
 and the pill leads to this page; the home page keeps showing the iPhone app's version. The format is the one described above (a version, and a
 text per language: a summary line, a blank line, then lines that start with `•`; English is required), and `node build-site.mjs`
 refuses a file that is not valid. Unlike `whatsnew-1.json` it is **not** produced by `tools/whatsnew.mjs` (the desktop app is not on the App
