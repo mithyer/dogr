@@ -79,8 +79,9 @@
       </div>
       <div class="cta">
         <a class="btn ghost" href="#compare">{{hero.compare}}</a>
-        <!-- The desktop app has its own download card at the bottom of the page. -->
-        <a class="btn ghost" href="#desk">{{hero.desk}}</a>
+        <!-- Open the desktop home in this language; keep the separate download card below.
+             TEST:tests/site.test.mjs[every home page links to its localized desktop page and keeps the download buttons] -->
+        <a class="btn ghost" href="{{$desktop}}">{{hero.desk}}</a>
       </div>
       <p class="fine">{{hero.fine}}</p>
     </div>

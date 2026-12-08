@@ -519,13 +519,16 @@ describe("the real site", () => {
       assert.ok(!page.includes("btn soon"), `${code}: no placeholder button is left`);
     }
   });
+  // The hero opens the desktop home in the same language; direct downloads stay in the card below.
   // TEST:tests/site.test.mjs[worker: /get/mac]
-  test("every page has the three desktop download buttons at the bottom and a link to them at the top", () => {
+  test("every home page links to its localized desktop page and keeps the download buttons", () => {
     for (const { code } of LANGUAGES) {
       const page = readFileSync(join(out, code, "index.html"), "utf8");
       const hero = page.slice(page.indexOf('<section class="hero">'), page.indexOf('id="herdr"'));
       const download = page.slice(page.indexOf('<section id="download">'), page.indexOf("</main>"));
-      assert.match(hero, /<a class="btn ghost" href="#desk">[^<]+<\/a>/, `${code}: the link to the desktop card at the top`);
+      // A fragment would scroll to the download card instead of opening the desktop home.
+      assert.ok(hero.includes(`<a class="btn ghost" href="/${code}/desktop/">`), `${code}: the desktop home link at the top`);
+      assert.doesNotMatch(hero, /href="#desk"/, `${code}: the desktop button must not scroll down`);
       assert.match(download, /id="desk"/, `${code}: the desktop card`);
       assert.match(download, /<a class="btn" href="\/get\/mac">[^<]+<\/a>/, `${code}: the Apple Silicon button`);
       assert.match(download, /<a class="btn" href="\/get\/mac-intel">[^<]+<\/a>/, `${code}: the Intel button`);

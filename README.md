@@ -427,7 +427,8 @@ recolour them). The code is `site/img/qr-get.svg`, a static SVG of `https://dogr
 reads a picture of the code back (for example a rasterised copy) and fails when it does not say the text. The code never has to
 change when the App Store address does, because it holds `/get`, not the store address.
 
-The download section has a second card for the desktop app (the link "Dogr Desktop" at the top of the page leads to it): three
+The home page's "Desktop App" button opens the Dogr Desktop home in the same language (`/<code>/desktop/`), just like the
+desktop link in the top bar; it no longer scrolls to the download card. The download section keeps that separate card with three
 buttons, `/get/mac` (Apple Silicon), `/get/mac-intel` (Intel) and `/get/windows` (64-bit Windows), a line that tells people how to
 see which kind of Mac they have, and a line that says the Windows version is an unsigned early preview in a ZIP file. The releases
 of the desktop app are in the public repository `mithyer/dogr-desktop-publish`, one release per kind of computer (the tag ends in
