@@ -292,7 +292,7 @@
         <figcaption>{{dl.scan}}</figcaption>
       </figure>
     </div>
-    <!-- The desktop app: three buttons, one per kind of computer. They lead to /get/mac, /get/mac-intel and /get/windows, which the
+    <!-- The desktop app: five buttons, one per kind of computer. They lead to /get/mac, /get/mac-intel, /get/windows, /get/linux and /get/linux-arm64, which the
          Worker sends to the newest package on GitHub (see desktop-download.js), so a new version needs no change here. -->
     <div class="download deskdl" id="desk">
       <div>
@@ -300,12 +300,15 @@
         <p>{{desk.p}}</p>
         <p class="deskhint">{{desk.hint}}</p>
         <p class="deskhint">{{desk.winhint}}</p>
+        <p class="deskhint">{{desk.linuxhint}}</p>
         <p class="deskhint"><a href="{{$desktop}}">{{desk.more}}</a></p>
       </div>
       <div class="deskget">
         <a class="btn" href="/get/mac">{{desk.arm}}</a>
         <a class="btn" href="/get/mac-intel">{{desk.intel}}</a>
         <a class="btn" href="/get/windows">{{desk.win}}</a>
+        <a class="btn" href="/get/linux">{{desk.linux}}</a>
+        <a class="btn" href="/get/linux-arm64">{{desk.linuxarm}}</a>
       </div>
     </div>
   </div>

@@ -45,7 +45,7 @@ import {
   pickLanguage,
 } from "../lang.js";
 import { APP_STORE_URL } from "../app-store.js";
-import { DESKTOP_DOWNLOADS, DESKTOP_RELEASES_URL, desktopFileUrl, desktopPackageUrl } from "../desktop-download.js";
+import { DESKTOP_DOWNLOADS, DESKTOP_OPEN_RELEASES_URL, DESKTOP_RELEASES_URL, desktopFileUrl, desktopPackageUrl, desktopReleasesUrl } from "../desktop-download.js";
 import worker from "../worker.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -962,7 +962,7 @@ describe("worker: /get", () => {
   });
 });
 // The download buttons lead to the newest package, found through the small file of the release script (an update file for a Mac,
-// a download file for Windows). TEST:tests/site.test.mjs[worker: /get/mac]
+// a download file for Windows and Linux). TEST:tests/site.test.mjs[worker: /get/mac]
 describe("worker: /get/mac", () => {
   const realFetch = globalThis.fetch;
   after(() => {
@@ -992,12 +992,58 @@ describe("worker: /get/mac", () => {
   }
   const desktopRequest = (path = "/get/mac", method = "GET") => new Request(`https://dogr.dev${path}`, { method });
 
-  test("the three addresses are for Apple Silicon, Intel and Windows", () => {
-    assert.deepEqual(DESKTOP_DOWNLOADS, { "/get/mac": "macos-arm64", "/get/mac-intel": "macos-x86_64", "/get/windows": "windows-x86_64" });
+  test("the five addresses are for Apple Silicon, Intel, Windows and the two kinds of Linux PC", () => {
+    assert.deepEqual(DESKTOP_DOWNLOADS, {
+      "/get/mac": "macos-arm64",
+      "/get/mac-intel": "macos-x86_64",
+      "/get/windows": "windows-x86_64",
+      "/get/linux": "linux-x86_64",
+      "/get/linux-arm64": "linux-arm64",
+    });
     assert.equal(desktopFileUrl("macos-arm64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop-publish/main/update/macos-arm64.json");
     // Windows has no update file: the release script writes a download file for the site in its own folder.
     assert.equal(desktopFileUrl("windows-x86_64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop-publish/main/download/windows-x86_64.json");
+    // Linux is published in the open source repository itself, and its small files live on the orphan branch of the release script.
+    assert.equal(desktopFileUrl("linux-x86_64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop/release-feeds/download/linux-x86_64.json");
+    assert.equal(desktopFileUrl("linux-arm64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop/release-feeds/download/linux-arm64.json");
     assert.throws(() => desktopFileUrl("constructor"));
+    // The page to fall back to is the one of the repository that holds that kind's packages.
+    assert.equal(desktopReleasesUrl("macos-arm64"), DESKTOP_RELEASES_URL);
+    assert.equal(desktopReleasesUrl("windows-x86_64"), DESKTOP_RELEASES_URL);
+    assert.equal(desktopReleasesUrl("linux-x86_64"), "https://github.com/mithyer/dogr-desktop/releases");
+    assert.equal(desktopReleasesUrl("linux-arm64"), DESKTOP_OPEN_RELEASES_URL);
+    assert.throws(() => desktopReleasesUrl("constructor"));
+  });
+
+  test("Linux is sent to the archive its download file names, and to the open source releases page until there is one", async () => {
+    const archive = (arch) => `Dogr-0.3.0-0123456789ab-linux-${arch}.tar.gz`;
+    const linuxFeed = (arch) =>
+      JSON.stringify({ schema: 1, target: `linux-${arch}`, version: "0.3.0", tag: "v0.3.0", tar_gz: { name: archive(arch), size: 1, sha256: "0".repeat(64) } });
+    for (const [path, arch] of [["/get/linux", "x86_64"], ["/get/linux-arm64", "arm64"]]) {
+      const asked = upstream(() => new Response(linuxFeed(arch)));
+      const answer = await worker.fetch(desktopRequest(path), {});
+      assert.equal(answer.status, 302);
+      assert.equal(answer.headers.get("location"), `https://github.com/mithyer/dogr-desktop/releases/download/v0.3.0/${archive(arch)}`);
+      assert.match(answer.headers.get("cache-control"), /no-store/);
+      assert.deepEqual(asked, [desktopFileUrl(`linux-${arch}`)]);
+    }
+    // Before the first release the small file does not exist: the visitor lands on the releases page of the open source repository
+    // (not on the one of the Mac and Windows packages), however GitHub fails to answer.
+    upstream(() => new Response("not found", { status: 404 }));
+    assert.equal((await worker.fetch(desktopRequest("/get/linux"), {})).headers.get("location"), DESKTOP_OPEN_RELEASES_URL);
+    upstream(() => new Response("{ not json"));
+    assert.equal((await worker.fetch(desktopRequest("/get/linux-arm64"), {})).headers.get("location"), DESKTOP_OPEN_RELEASES_URL);
+    globalThis.fetch = async () => {
+      throw new Error("offline");
+    };
+    assert.equal((await worker.fetch(desktopRequest("/get/linux"), {})).headers.get("location"), DESKTOP_OPEN_RELEASES_URL);
+    // A file of the other kind of Linux PC, of a Mac or of Windows is never used for it.
+    upstream(() => new Response(linuxFeed("x86_64")));
+    assert.equal((await worker.fetch(desktopRequest("/get/linux-arm64"), {})).headers.get("location"), DESKTOP_OPEN_RELEASES_URL);
+    upstream(() => new Response(feed("macos-arm64")));
+    assert.equal((await worker.fetch(desktopRequest("/get/linux"), {})).headers.get("location"), DESKTOP_OPEN_RELEASES_URL);
+    // Linux answers only to GET and HEAD like the others.
+    assert.equal((await worker.fetch(desktopRequest("/get/linux", "POST"), {})).status, 405);
   });
 
   test("Windows is sent to the ZIP its download file names", async () => {
@@ -1063,16 +1109,18 @@ describe("worker: /get/mac", () => {
 
   test("addresses that are not desktop downloads are not answered by it", async () => {
     upstream(() => new Response(feed("macos-arm64")));
-    for (const path of ["/get/mac/", "/get/macos", "/get/windows/", "/get/win", "/get/constructor", "/get/__proto__"]) {
+    for (const path of ["/get/mac/", "/get/macos", "/get/windows/", "/get/win", "/get/linux/", "/get/linux-x86_64", "/get/constructor", "/get/__proto__"]) {
       assert.equal((await worker.fetch(desktopRequest(path), {})).status, 404, path);
     }
   });
 
-  test("wrangler.jsonc sends the three addresses to the Worker first", () => {
+  test("wrangler.jsonc sends the five addresses to the Worker first", () => {
     const text = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
     assert.match(text, /"run_worker_first": \[[^\]]*"\/get\/mac"/);
     assert.match(text, /"run_worker_first": \[[^\]]*"\/get\/mac-intel"/);
     assert.match(text, /"run_worker_first": \[[^\]]*"\/get\/windows"/);
+    assert.match(text, /"run_worker_first": \[[^\]]*"\/get\/linux"/);
+    assert.match(text, /"run_worker_first": \[[^\]]*"\/get\/linux-arm64"/);
   });
 });
 
@@ -1142,6 +1190,45 @@ describe("desktop-download: reading a small file", () => {
     // A Mac file is not read as a Windows one, and an unknown kind is refused outright.
     assert.equal(read(windows()), null);
     assert.equal(desktopPackageUrl(good(), "constructor"), null);
+  });
+
+  test("a Linux file names a .tar.gz archive in the open source repository, and the same rules apply", () => {
+    const linux = (over = {}, tarGz = {}, target = "linux-x86_64") =>
+      JSON.stringify({
+        schema: 1,
+        target,
+        tag: "v0.3.0",
+        tar_gz: { name: `Dogr-0.3.0-0123456789ab-${target}.tar.gz`, ...tarGz },
+        ...over,
+      });
+    const readLinux = (text, target = "linux-x86_64") => desktopPackageUrl(text, target);
+    assert.equal(readLinux(linux()), "https://github.com/mithyer/dogr-desktop/releases/download/v0.3.0/Dogr-0.3.0-0123456789ab-linux-x86_64.tar.gz");
+    assert.equal(
+      readLinux(linux({}, {}, "linux-arm64"), "linux-arm64"),
+      "https://github.com/mithyer/dogr-desktop/releases/download/v0.3.0/Dogr-0.3.0-0123456789ab-linux-arm64.tar.gz",
+    );
+    for (const name of [
+      "Dogr-1-linux-x86_64.zip",
+      "Dogr-1-linux-x86_64.tar",
+      "Dogr-1-linux-x86_64.tarXgz",
+      "Dogr-1-linux-x86_64.gz",
+      "Dogr-1-linux-arm64.tar.gz",
+      "../Dogr-1-linux-x86_64.tar.gz",
+      "Dogr-1..2-linux-x86_64.tar.gz",
+      "Other-1-linux-x86_64.tar.gz",
+      "Dogr-1-linux-x86_64.tar.gz?x=1",
+      "",
+      7,
+      null,
+    ]) {
+      assert.equal(readLinux(linux({}, { name })), null, JSON.stringify(name));
+    }
+    for (const text of [linux({ tag: "../x" }), linux({ schema: 2 }), linux({ target: "linux-arm64" }), linux({ tar_gz: undefined }), good()]) {
+      assert.equal(readLinux(text), null, text);
+    }
+    // A file of one kind of Linux PC, a Mac or Windows is not read as another.
+    assert.equal(readLinux(linux(), "linux-arm64"), null);
+    assert.equal(read(linux()), null);
   });
 
   test("a file of another format, another kind of Mac or no disk image is refused", () => {

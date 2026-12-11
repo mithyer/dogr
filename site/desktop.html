@@ -3,7 +3,7 @@
   TEMPLATE of the dogr.dev "Dogr Desktop" page (/desktop). build-site.mjs writes one finished page per language to
   /<code>/desktop/ from this file and the same strings table as the home page (site/i18n/strings.csv, keys "dt.*").
   The same placeholders as page.html work here ({{key}}, {{@key}}, {{$name}}), and {{$home}} is the home page of this language.
-  The three download buttons lead to /get/mac, /get/mac-intel and /get/windows, which the Worker sends to the newest package on
+  The five download buttons lead to /get/mac, /get/mac-intel, /get/windows, /get/linux and /get/linux-arm64, which the Worker sends to the newest package on
   GitHub (see desktop-download.js), so a new version needs no change here.
   The pictures are real screenshots of the Mac app, taken in a scratch session with made-up projects (site/img/desktop-*.png).
   All comments in this file are removed from the finished pages.
@@ -56,6 +56,8 @@
       <a class="btn" href="/get/mac">{{desk.arm}}</a>
       <a class="btn" href="/get/mac-intel">{{desk.intel}}</a>
       <a class="btn" href="/get/windows">{{desk.win}}</a>
+      <a class="btn" href="/get/linux">{{desk.linux}}</a>
+      <a class="btn" href="/get/linux-arm64">{{desk.linuxarm}}</a>
     </div>
     <p class="fine">{{dt.fine}}</p>
     <figure class="shot wide"><div class="frame"><img src="/img/desktop-overview.png" width="1240" height="880" alt="{{@dt.shot1.alt}}"></div></figure>
@@ -155,12 +157,16 @@
         <p>{{desk.p}}</p>
         <p class="deskhint">{{desk.hint}}</p>
         <p class="deskhint">{{desk.winhint}}</p>
+        <p class="deskhint">{{desk.linuxhint}}</p>
         <p class="deskhint"><a href="https://github.com/mithyer/dogr-desktop-publish/releases">{{dt.dl.notes}}</a></p>
+        <p class="deskhint"><a href="https://github.com/mithyer/dogr-desktop">{{dt.dl.source}}</a></p>
       </div>
       <div class="deskget">
         <a class="btn" href="/get/mac">{{desk.arm}}</a>
         <a class="btn" href="/get/mac-intel">{{desk.intel}}</a>
         <a class="btn" href="/get/windows">{{desk.win}}</a>
+        <a class="btn" href="/get/linux">{{desk.linux}}</a>
+        <a class="btn" href="/get/linux-arm64">{{desk.linuxarm}}</a>
       </div>
     </div>
   </div>

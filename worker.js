@@ -3,9 +3,9 @@
 //   /setup.sh  passes through the script that is on the main branch of the dogr repository on GitHub.
 //   /get       sends people to the app in the App Store. The download buttons and the QR code of the home page point here, so the
 //              place they lead to can change without touching the page or the printed code.
-//   /get/mac, /get/mac-intel, /get/windows  send people to the newest package of the desktop app (disk image for a Mac with Apple
-//              Silicon or Intel, ZIP for Windows), found through the small file the release script keeps on GitHub
-//              (desktop-download.js). The download buttons of the home page and of the desktop page point here.
+//   /get/mac, /get/mac-intel, /get/windows, /get/linux, /get/linux-arm64  send people to the newest package of the desktop app
+//              (disk image for a Mac with Apple Silicon or Intel, ZIP for Windows, .tar.gz archive for a Linux PC with x86_64 or
+//              Arm64), found through the small file the release script keeps on GitHub (desktop-download.js). The download buttons of the home page and of the desktop page point here.
 //   /          the home page: picks a language (what the visitor picked, else the browser's, else English) and answers with it.
 //   /whatsnew (and /whatsnew/)  the "What's new" page, which has a page per language like the home page: chosen the same way.
 //   /desktop (and /desktop/)    the Dogr Desktop page, which has a page per language like the home page: chosen the same way.
@@ -15,7 +15,7 @@
 
 import { APP_STORE_URL } from "./app-store.js";
 import { languageForCountry, pickLanguage } from "./lang.js";
-import { DESKTOP_DOWNLOADS, DESKTOP_RELEASES_URL, desktopFileUrl, desktopPackageUrl } from "./desktop-download.js";
+import { DESKTOP_DOWNLOADS, desktopFileUrl, desktopPackageUrl, desktopReleasesUrl } from "./desktop-download.js";
 
 /** Where the script lives. Whatever is on this branch is what the next person runs, exactly as with the GitHub address. */
 const SCRIPT_URL = "https://raw.githubusercontent.com/mithyer/dogr/main/setup.sh";
@@ -87,11 +87,12 @@ function getApp(request) {
 }
 
 /**
- * Answers a request for /get/mac, /get/mac-intel or /get/windows with a temporary redirect to the newest package of the
- * desktop app (a disk image for a Mac, a ZIP for Windows).
+ * Answers a request for /get/mac, /get/mac-intel, /get/windows, /get/linux or /get/linux-arm64 with a temporary redirect to the
+ * newest package of the desktop app (a disk image for a Mac, a ZIP for Windows, a `.tar.gz` archive for Linux).
  * The package is found through the small file of that kind of computer (see desktop-download.js), kept by Cloudflare for
  * `CACHE_SECONDS`, so a new release reaches the page within about a minute without a new deployment. When the file cannot
- * be read or does not look right, the visitor goes to the releases page instead of seeing an error.
+ * be read or does not look right (for Linux this is the case until the first release is published), the visitor goes to the
+ * releases page of the repository that holds that kind's packages instead of seeing an error.
  * The answer is temporary (302) and never kept by the browser, because the target changes with every release.
  * @param {Request} request The incoming request.
  * @param {string} target The kind of computer, for example "macos-arm64"; a value of `DESKTOP_DOWNLOADS`.
@@ -100,11 +101,12 @@ function getApp(request) {
  */
 async function getDesktop(request, target) {
   if (request.method !== "GET" && request.method !== "HEAD") return failure(405, "Use GET.");
-  let location = DESKTOP_RELEASES_URL;
+  const releases = desktopReleasesUrl(target);
+  let location = releases;
   try {
     const file = await fetch(desktopFileUrl(target), { cf: { cacheTtl: CACHE_SECONDS, cacheEverything: true } });
     // Only an answer that passes the checks gives a direct address; anything else keeps the releases page.
-    if (file.ok) location = desktopPackageUrl(await file.text(), target) ?? location;
+    if (file.ok) location = desktopPackageUrl(await file.text(), target) ?? releases;
   } catch {
     // GitHub did not answer: the releases page is still a good place to send people.
   }

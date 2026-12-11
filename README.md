@@ -397,10 +397,10 @@ twelve as the app).
 | `tools/whatsnew.mjs` | Keeps that data file up to date from the App Store and publishes the page (see below) |
 | `lang.js` | The twelve languages and the rules that pick one (cookie, then `Accept-Language`, then English; a country to a language). Used by the Worker, the build and the page |
 | `app-store.js` | The App Store address `/get` leads to (`APP_STORE_URL`). It is not in `worker.js` because a Worker must export only its handler: the current Cloudflare runtime refuses other exports, which also broke `wrangler dev` |
-| `desktop-download.js` | Where the desktop downloads come from: the public GitHub repository of the releases (`DESKTOP_REPOSITORY`), the three addresses and the kind of computer each is for (`DESKTOP_DOWNLOADS`), the address of each small file (`desktopFileUrl`: `update/` for a Mac, `download/` for Windows) and its reading (`desktopPackageUrl`). Its own file for the same reason as `app-store.js` |
+| `desktop-download.js` | Where the desktop downloads come from: the public GitHub repositories of the releases (`DESKTOP_REPOSITORY` for Mac and Windows, `DESKTOP_OPEN_REPOSITORY` for Linux), the five addresses and the kind of computer each is for (`DESKTOP_DOWNLOADS`), the address of each small file (`desktopFileUrl`: `update/` for a Mac, `download/` for Windows and Linux), the page to fall back to (`desktopReleasesUrl`) and the reading of the file (`desktopPackageUrl`). Its own file for the same reason as `app-store.js` |
 | `build-site.mjs` | Builds `dist/` (git-ignored): one page per language at `/<code>/`, `/<code>/whatsnew/`, `/<code>/desktop/` and `/<code>/desktop/whatsnew/`, `sitemap.xml`, `robots.txt` and the files above. It refuses to build when a language lacks a key, has a key too many, an empty text, other markup than English or another number |
 | `worker.js` | Answers `/setup.sh` (passes through the script on the `main` branch of this repository, kept for 60 seconds; anything that does not start with `#!/bin/sh` becomes an error status, so a broken answer never reaches `\| sh`), `/`, `/whatsnew` and `/desktop` (send the visitor to the page in their language), `/get` (a temporary redirect to the app's page in the App Store, `APP_STORE_URL` of `app-store.js`; the download badges and the QR code of the home page point here, so the target can change without making the code again) `/get/mac` and `/get/mac-intel` (a temporary redirect to the newest Mac disk image for Apple Silicon and for Intel, see below) and `/_geo` (a language suggested by the country of the request, nothing else) |
-| `wrangler.jsonc` | Names the Worker `dogr-site`, runs `node build-site.mjs` before every deploy, serves `dist/`, sends only `/setup.sh`, `/`, `/get`, `/get/mac`, `/get/mac-intel`, `/_geo`, `/whatsnew`, `/whatsnew/`, `/desktop` and `/desktop/` to `worker.js`, and attaches the domain `dogr.dev` |
+| `wrangler.jsonc` | Names the Worker `dogr-site`, runs `node build-site.mjs` before every deploy, serves `dist/`, sends only `/setup.sh`, `/`, `/get`, `/get/mac`, `/get/mac-intel`, `/get/windows`, `/get/linux`, `/get/linux-arm64`, `/_geo`, `/whatsnew`, `/whatsnew/`, `/desktop` and `/desktop/` to `worker.js`, and attaches the domain `dogr.dev` |
 
 How a visitor gets a language: `/` looks at the `lang` cookie (set only when someone picks a language in the menu), then at the
 browser's language list, then falls back to English; English is shown at `/` itself, any other language by a temporary
@@ -428,9 +428,11 @@ reads a picture of the code back (for example a rasterised copy) and fails when 
 change when the App Store address does, because it holds `/get`, not the store address.
 
 The home page's "Desktop App" button opens the Dogr Desktop home in the same language (`/<code>/desktop/`), just like the
-desktop link in the top bar; it no longer scrolls to the download card. The download section keeps that separate card with three
-buttons, `/get/mac` (Apple Silicon), `/get/mac-intel` (Intel) and `/get/windows` (64-bit Windows), a line that tells people how to
-see which kind of Mac they have, and a line that says the Windows version is an unsigned early preview in a ZIP file. The releases
+desktop link in the top bar; it no longer scrolls to the download card. The download section keeps that separate card with five
+buttons, `/get/mac` (Apple Silicon), `/get/mac-intel` (Intel), `/get/windows` (64-bit Windows), `/get/linux` (x86_64) and
+`/get/linux-arm64` (Arm64), a line that tells people how to see which kind of Mac they have, a line that says the Windows version is
+an unsigned early preview in a ZIP file, and a line that says the same of the Linux version, a `.tar.gz` archive with an
+`install.sh`. The releases
 of the desktop app are in the public repository `mithyer/dogr-desktop-publish`, one release per kind of computer (the tag ends in
 `-macos-arm64`, `-macos-x86_64` or `-windows-x86_64`), so GitHub's "latest release" cannot say which one is newest. The release
 script of the desktop app (`tools/desktop-publish.py` in its repository) therefore writes one small file per kind of computer on the
@@ -447,11 +449,19 @@ releases page of that repository, so a visitor never sees an error text. A previ
 setting) does not write its file, so previews are never offered here; a Windows release is the one exception, because it is always
 a preview.
 
+Linux (`linux-x86_64` and `linux-arm64`) does not come from that repository: it is published by the open source repository
+`mithyer/dogr-desktop` itself (`tools/desktop-publish.py --open`, one GitHub release for all five kinds of computer), whose script
+writes `download/linux-x86_64.json` and `download/linux-arm64.json` on its orphan branch `release-feeds`. The Worker reads those
+files the same way (field `tar_gz`, name ending `-<kind>.tar.gz`, address built from `mithyer/dogr-desktop`). Until that repository
+has its first release the files do not exist, so both Linux buttons land on `https://github.com/mithyer/dogr-desktop/releases` (the
+open source repository's own releases page, not the one of the Mac and Windows packages); once it is published they lead straight
+to the archive, with no change to the site. The desktop page also links to the source code of that repository.
+
 The "Dogr Desktop" page (`/desktop`, built from `site/desktop.html` in all twelve languages) is reached from the "Desktop app" link in the
 top bar of the home page and from a link in the download card. It says why the desktop app exists (in the author's voice, without blaming
 anyone: long Pi sessions full of pictures made the window slow, some problems waited long for a fix, and Pi's way of redrawing its
 whole transcript on a resize needed care), shows what it does, compares it with the Herdr desktop app in two tables (speed and memory,
-design and features) and repeats the three download buttons. The comparison section is headed only "Dogr vs Herdr" (no lead-in text) and follows two rules: every number is one the author measured
+design and features) and repeats the five download buttons. The comparison section is headed only "Dogr vs Herdr" (no lead-in text) and follows two rules: every number is one the author measured
 (`docs/design.md` of the desktop app has the measurements, taken on one Mac in November and December 2026), and the places where Herdr is
 ahead (layouts, JavaScript mods, a command palette, Linux and Windows) are in the table too. When a number changes, change it in all twelve columns of
 `site/i18n/strings.csv` (the build refuses a language that lacks a number the English text has). The three screenshots are real windows of
@@ -576,7 +586,7 @@ The site has its own tests (the language rules, the string table and its checks,
 | That a real OpenSSH (macOS, a scratch `sshd` run by an ordinary user) accepts a line of this shape and allows a port forward to the one port named in `permitopen` only (the named port answered, another one was refused) | Tried on 2026-11-15 against a real `sshd` run by an ordinary user, with the exact line the script writes (`restrict,port-forwarding,permitopen="127.0.0.1:<port>",command="false"`): a command was refused, the named port answered, another port was refused; the phone app then paired and stayed online through it |
 | The whole `--tailcat` run on one computer, from `curl ... | sh` to a phone that pairs over mobile data | Not yet. The pieces were checked one by one (rows above). |
 | Collie after the computer's local-network address changes | Not checked; the script says to run it again |
-| The desktop download buttons: the three addresses, the reading of the small file (good file, damaged file, other kind of computer, a tag or name that tries to change the path, an address inside the file), the fallback to the releases page, HEAD and other methods, and the buttons on all twelve pages | `node --test tests/*.test.mjs`, with a stand-in for GitHub |
+| The desktop download buttons: the five addresses (the two Linux ones read the open source repository's `release-feeds` files and fall back to its releases page), the reading of the small file (good file, damaged file, other kind of computer, a tag or name that tries to change the path, an address inside the file), the fallback to the releases page, HEAD and other methods, and the buttons on all twelve pages | `node --test tests/*.test.mjs`, with a stand-in for GitHub |
 | The same in the real Worker runtime, with the page drawn in a browser (wide and phone-sized, English and Chinese): `/get/mac` answers 302 to the releases page while no update file exists, the Mac card looks right | `npx wrangler@4 dev --local`, 2026-12-04 |
 | The "Dogr Desktop" page: complete and linked in all twelve languages (links, language menu, canonical and alternate addresses, the buttons, the pictures and their descriptions), the links from the home page, the sitemap, and the `/desktop` route of the Worker | `node --test tests/*.test.mjs` |
 | The same page in the real Worker runtime and a browser: English at 1280 pixels and Chinese at phone size (hero, why, features, both tables, download card, no sideways scrolling), the home page's top bar in English, German, Russian and French at 1280 and 1040 pixels | `npx wrangler@4 dev --local`, a browser driven by playwright-cli, 2026-12-04 |
