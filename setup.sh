@@ -4,8 +4,9 @@
 # Six ways for the phone to reach this computer (--tailscale, --tailcat, --iroh, --ssh, --proxy, --lan; without one the script asks). It calls the
 # commands of the programs it sets up and checks the result:
 #   1. install Collie, only if it is not installed yet (Collie's own installer);
-#   2. make sure the terminal program Collie drives is there and running: herdr or herdr-core (--mux picks one). A missing
-#      one is installed with its own installer; herdr-core is started with `hc server start`; herdr has to be opened by you;
+#   2. make sure the terminal program Collie drives is there and running: herdr, herdr-core or rex (--mux picks one). A missing
+#      herdr or herdr-core is installed with its own installer; herdr-core is started with `hc server start`; herdr has to be opened by you;
+#      Rex (an experiment in Collie) is never installed here: get it from its own site, then the script starts its server with `rex server start`;
 #   3. `collie start`: runs Collie in the background. Over Tailscale it also publishes Collie on your tailnet; behind your
 #      own reverse proxy (--proxy --url https://...), on the local network (--lan) or through tailcat (--tailcat) Collie
 #      publishes nothing itself. For tailcat this script first installs tailcat, makes a saved key (so the address stays
@@ -138,8 +139,11 @@ main() {
     COLLIE_SWITCHED=0
     # the version an upstream Collie had before the switch, for the line that says how to go back
     OLD_VERSION=
-    # the terminal program Collie drives: herdr or herdr-core; empty until --mux, the one that is installed, or an answer
+    # the terminal program Collie drives: herdr, herdr-core or rex; empty until --mux or an answer
     MUX=
+    # the full path of the rex command (set by find_rex), and where Rex is explained and downloaded
+    REX=
+    REX_GET_URL=https://www.superlogical.com/rex/docs/installation
     # the command that runs herdr-core: hc, or herdr-core when only that name exists
     HC=hc
     # what Collie's .env says COLLIE_MUX is, and 1 when that has to change to the program picked here
@@ -327,7 +331,7 @@ WRAPPER
         cat <<'EOF'
 Usage: setup.sh [--tailscale | --tailcat [--derpmap-url URL] [--region NAME] | --iroh [--relay-url URL] | --ssh [--ssh-port N] [--ssh-key KEY]
                 | --proxy --url URL | --lan [--host ADDRESS]]
-                [--mux herdr|herdr-core] [--http] [--no-push] [--collie VERSION] [--yes] [--dry-run] [--help]
+                [--mux herdr|herdr-core|rex] [--http] [--no-push] [--collie VERSION] [--yes] [--dry-run] [--help]
 
 Puts Collie on this computer, sets it up for the way your phone reaches it, and shows a QR code that pairs your phone.
 Without --tailscale, --tailcat, --iroh, --ssh, --proxy or --lan the script asks which way you use.
@@ -364,9 +368,11 @@ Without --tailscale, --tailcat, --iroh, --ssh, --proxy or --lan the script asks 
                 answers to everything on that network. Use it at home only.
   --host ADDRESS  The address of this computer on the local network, for example 192.168.1.20. Implies --lan. Without it
                 the script looks for one, and asks when there are several.
-  --mux NAME    The terminal program Collie drives: herdr (the terminal app) or herdr-core (a background service). One
-                that is missing is installed with its own installer. Without this option the script asks which one, and
-                stops when there is no terminal to ask on. If Collie's .env names the other one, the plan says so and
+  --mux NAME    The terminal program Collie drives: herdr (the terminal app), herdr-core (a background service) or rex
+                (Superlogical's terminal server; Collie's support for it is an experiment). A missing herdr or herdr-core is
+                installed with its own installer; Rex is not installed by this script (get it from its own site first), the
+                script starts its server with 'rex server start'. Without this option the script asks which one, and
+                stops when there is no terminal to ask on. If Collie's .env names another one, the plan says so and
                 that line is replaced.
   --http        If your tailnet has no HTTPS certificates (Headscale, for one), publish Collie over plain http inside the
                 tailnet instead. Tailscale still encrypts the traffic between your devices. This adds the line
@@ -495,31 +501,62 @@ EOF
         return 1
     }
 
-    # find_mux: find_herdr or find_hc, for the program picked in $MUX
+    # find_rex: true when the rex command is installed. Sets REX to its full path: the `rex` on PATH, else ~/.local/bin/rex (where
+    # the Dogr desktop app puts it). The Rex app on a Mac keeps its command inside the app, which this does not look into.
+    find_rex() {
+        rex_path=$(command -v rex 2>/dev/null </dev/null) || rex_path=
+        case $rex_path in
+            /*) if [ -x "$rex_path" ]; then REX=$rex_path; return 0; fi ;;
+        esac
+        if [ -x "$HOME/.local/bin/rex" ]; then
+            REX=$HOME/.local/bin/rex
+            return 0
+        fi
+        return 1
+    }
+
+    # rex_in_known_place PATH: true when Collie finds a rex command at PATH without being told. Collie's own search does not use
+    # PATH (a background service has none of a login shell's), only these places (bridge/mux/rex/exec.ts, rexBinaryCandidates).
+    rex_in_known_place() {
+        case $1 in
+            "$HOME/.local/bin/rex" | /usr/local/bin/rex | /usr/bin/rex | /bin/rex | /opt/homebrew/bin/rex | /opt/local/bin/rex) return 0 ;;
+        esac
+        return 1
+    }
+
+    # find_mux: find_herdr, find_hc or find_rex, for the program picked in $MUX
     find_mux() {
-        if [ "$MUX" = herdr ]; then find_herdr; else find_hc; fi
+        case $MUX in
+            herdr) find_herdr ;;
+            rex) find_rex ;;
+            *) find_hc ;;
+        esac
     }
 
     # ask_mux: ask which terminal program Collie should drive and set MUX. Stops (exit 1) on an answer that is none of them.
     ask_mux() {
-        open_tty || die 1 "there is no terminal to ask on. Run again with --mux herdr or --mux herdr-core."
-        # Say which of the two is installed already, so the answer is an informed one.
+        open_tty || die 1 "there is no terminal to ask on. Run again with --mux herdr, --mux herdr-core or --mux rex."
+        # Say which of them is installed already, so the answer is an informed one.
         mark_herdr=
         mark_hc=
+        mark_rex=
         if [ "$have_herdr" = 1 ]; then mark_herdr="  (installed)"; fi
         if [ "$have_hc" = 1 ]; then mark_hc="  (installed)"; fi
+        if [ "$have_rex" = 1 ]; then mark_rex="  (installed)"; fi
         {
             printf '%s\n' "Which terminal program should Collie drive?"
             printf '%s\n' "  1) herdr       the terminal app: you open it in a terminal and your agents run inside it$mark_herdr"
             printf '%s\n' "  2) herdr-core  a background service: no terminal app to open$mark_hc"
-            printf '%s' "Enter 1 or 2: "
+            printf '%s\n' "  3) rex         Superlogical's terminal server (an experiment in Collie; this script does not install it)$mark_rex"
+            printf '%s' "Enter 1, 2 or 3: "
         } >&2
         answer=
-        IFS= read -r answer <&3 || die 1 "no answer. Run again with --mux herdr or --mux herdr-core."
+        IFS= read -r answer <&3 || die 1 "no answer. Run again with --mux herdr, --mux herdr-core or --mux rex."
         case $answer in
             1 | herdr) MUX=herdr ;;
             2 | herdr-core) MUX=herdr-core ;;
-            *) die 1 "'$answer' is not 1 or 2. Run again with --mux herdr or --mux herdr-core." ;;
+            3 | rex) MUX=rex ;;
+            *) die 1 "'$answer' is not 1, 2 or 3. Run again with --mux herdr, --mux herdr-core or --mux rex." ;;
         esac
     }
 
@@ -1587,7 +1624,7 @@ EOF
             --mux)
                 if [ $# -lt 2 ]; then
                     usage >&2
-                    die 1 "--mux needs a value: herdr or herdr-core"
+                    die 1 "--mux needs a value: herdr, herdr-core or rex"
                 fi
                 MUX=$2
                 shift
@@ -1631,10 +1668,10 @@ EOF
     done
 
     case $MUX in
-        '' | herdr | herdr-core) ;;
+        '' | herdr | herdr-core | rex) ;;
         *)
             usage >&2
-            die 1 "unknown --mux value: $MUX (use herdr or herdr-core)"
+            die 1 "unknown --mux value: $MUX (use herdr, herdr-core or rex)"
             ;;
     esac
 
@@ -1690,21 +1727,41 @@ EOF
     # Which terminal program does Collie drive? The one named with --mux, else ask (the question marks what is installed).
     have_herdr=0
     have_hc=0
+    have_rex=0
     if find_herdr; then have_herdr=1; fi
     if find_hc; then have_hc=1; fi
+    if find_rex; then have_rex=1; fi
     if [ -z "$MUX" ]; then
-        have_tty || die 1 "there is no terminal to ask which terminal program Collie should drive. Run again with --mux herdr or --mux herdr-core."
+        have_tty || die 1 "there is no terminal to ask which terminal program Collie should drive. Run again with --mux herdr, --mux herdr-core or --mux rex."
         ask_mux
     fi
-    if [ "$MUX" = herdr ]; then
-        MUX_URL=${DOGR_HERDR_INSTALL_URL:-https://herdr.dev/install.sh}
-        have_mux=$have_herdr
-    else
-        MUX_URL=${DOGR_HERDR_CORE_INSTALL_URL:-https://releases.herdr.dev/core/install.sh}
-        have_mux=$have_hc
-    fi
+    # MUX_URL is the program's own installer; Rex has none that this script uses, so its URL is empty and the missing case stops instead of installing.
+    case $MUX in
+        herdr)
+            MUX_URL=${DOGR_HERDR_INSTALL_URL:-https://herdr.dev/install.sh}
+            have_mux=$have_herdr
+            ;;
+        rex)
+            MUX_URL=
+            have_mux=$have_rex
+            ;;
+        *)
+            MUX_URL=${DOGR_HERDR_CORE_INSTALL_URL:-https://releases.herdr.dev/core/install.sh}
+            have_mux=$have_hc
+            ;;
+    esac
     ENV_MUX=$(env_mux)
     if [ -n "$ENV_MUX" ] && [ "$ENV_MUX" != "$MUX" ]; then ENV_CHANGED=1; fi
+    # Collie looks for rex in a few fixed places only (a background service has no PATH of its own), so a Rex that lives anywhere else
+    # is named in the .env, unless the person did that already.
+    # env_set only takes values made of safe characters (it puts them into a sed command), so any other path is left to the person (REX_ENV=2).
+    REX_ENV=0
+    if [ "$MUX" = rex ] && [ "$have_rex" = 1 ] && ! rex_in_known_place "$REX" && [ -z "$(env_get COLLIE_REX_BIN)" ]; then
+        case $REX in
+            *[!A-Za-z0-9/._+-]*) REX_ENV=2 ;;
+            *) REX_ENV=1 ;;
+        esac
+    fi
 
     # Say what is about to happen, then ask once.
     if find_collie; then
@@ -1745,16 +1802,24 @@ EOF
     plan "$install_line"
     if [ "$have_mux" = 1 ]; then
         plan "$MUX is already installed; it is left as it is."
+    elif [ "$MUX" = rex ]; then
+        # Rex's own download is a program of another company; the script does not fetch it. It stops after Collie is installed.
+        plan "Rex is not installed, and this script does not install it. After Collie it stops and says where to get Rex ($REX_GET_URL); run this command again then."
     else
         plan "Install $MUX with its own installer ($MUX_URL)."
     fi
-    if [ "$MUX" = herdr-core ]; then
-        plan "Start herdr-core in the background ('hc server start'; nothing happens if it already runs)."
-    else
-        plan "Check that herdr is running. Only you can open it, so if it is not, the script stops and says how."
-    fi
+    case $MUX in
+        herdr-core) plan "Start herdr-core in the background ('hc server start'; nothing happens if it already runs)." ;;
+        rex) plan "Start the Rex server in the background ('rex server start'; nothing happens if it already runs). Rex support in Collie is an experiment." ;;
+        *) plan "Check that herdr is running. Only you can open it, so if it is not, the script stops and says how." ;;
+    esac
     if [ "$ENV_CHANGED" = 1 ]; then
         plan "Change COLLIE_MUX in $ENV_FILE from $ENV_MUX to $MUX (Collie reads that file before your environment), then restart Collie."
+    fi
+    if [ "$REX_ENV" = 1 ]; then
+        plan "Add COLLIE_REX_BIN=$REX to $ENV_FILE: Collie looks for rex only in a few fixed places, not along PATH."
+    elif [ "$REX_ENV" = 2 ]; then
+        plan "Leave COLLIE_REX_BIN alone: your rex is at $REX, which Collie will not find by itself, and its path has characters this script does not write. Put COLLIE_REX_BIN=<that path> into $ENV_FILE yourself."
     fi
     if [ "$ROUTE" = tailcat ]; then plan_tailcat; fi
     if [ "$ROUTE" = iroh ]; then plan_iroh; fi
@@ -1896,6 +1961,14 @@ EOF
     fi
 
     # Step 2: the terminal program Collie drives: install it when it is missing, then make sure it runs.
+    if [ "$have_mux" != 1 ] && [ "$MUX" = rex ]; then
+        # Collie is installed by now (step 1), so a second run starts right here once Rex is there.
+        say ""
+        say "Rex is not installed on this computer, and this script does not install it."
+        say "Get it from $REX_GET_URL, then run this command again."
+        say "It is safe to repeat: what is installed already is left as it is."
+        exit 3
+    fi
     if [ "$have_mux" != 1 ]; then
         say ""
         say "==> Installing $MUX"
@@ -1906,7 +1979,21 @@ EOF
     fi
     say ""
     say "==> Making sure $MUX runs"
-    if [ "$MUX" = herdr-core ]; then
+    if [ "$MUX" = rex ]; then
+        # `rex server start` succeeds and changes nothing when the server runs already. Collie never starts Rex's server by itself
+        # (it asks rex not to), so it has to run before Collie starts. It lasts until a restart; 'rex server install' makes it start at boot.
+        out=$("$REX" server start </dev/null 2>&1) || {
+            say "$out"
+            die 4 "could not start the Rex server ('rex server start' failed). Its output is above."
+        }
+        say "  the Rex server runs (until the computer restarts; 'rex server install' makes it start at boot)"
+        if [ "$REX_ENV" = 1 ]; then
+            env_set COLLIE_REX_BIN "$REX" || die 3 "could not change $ENV_FILE"
+            say "  $ENV_FILE: COLLIE_REX_BIN set to $REX"
+        elif [ "$REX_ENV" = 2 ]; then
+            warn "Collie will not find rex at $REX by itself. Put COLLIE_REX_BIN=$REX into $ENV_FILE and run 'collie restart'."
+        fi
+    elif [ "$MUX" = herdr-core ]; then
         # Starting twice is fine: the command reports the core that already runs.
         out=$("$HC" server start </dev/null 2>&1) || {
             say "$out"

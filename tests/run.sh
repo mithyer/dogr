@@ -208,6 +208,20 @@ else
 fi
 EOF
 
+# rex (Superlogical's terminal server): `rex server start` starts the server and is fine when it runs already, as in the real one
+# (STUB_REX_START_RC makes it fail).
+cat >"$STUBS/rex" <<'EOF'
+#!/bin/sh
+echo "rex $*" >>"$STUB_LOG"
+case "$1 $2" in
+    "server start")
+        [ "${STUB_REX_START_RC:-0}" = 0 ] || { echo "could not start the server"; exit "$STUB_REX_START_RC"; }
+        echo "server running"
+        ;;
+esac
+exit 0
+EOF
+
 # ifconfig (macOS and older Linux): the computer's addresses. STUB_IFCONFIG_MODE: one (a home network address, the default),
 # two (a second private address on another interface), none (nothing a phone could reach). Every mode also lists addresses
 # that must never be offered: loopback, link-local, Tailscale and Docker.
@@ -453,7 +467,7 @@ for arch in amd64 arm64 armv7; do
 done
 echo "$BADSUM  tailcat_0.7.0_windows_amd64.zip" >>"$TCDIR/checksums.txt"
 
-chmod +x "$STUBS/curl" "$STUBS/collie" "$STUBS/installer.sh" "$STUBS/hc" "$STUBS/herdr" "$STUBS/hc-installer.sh" "$STUBS/herdr-installer.sh" "$STUBS/ifconfig" "$STUBS/ip" "$STUBS/uname" "$STUBS/tailcat" "$STUBS/brew" "$STUBS/nc" "$STUBS/ssh-keygen" "$STUBS/launchctl" "$STUBS/systemctl" "$STUBS/dumbpipe" "$STUBS/dumbpipe-old" "$STUBS/dumbpipe-relay" "$STUBS/cargo"
+chmod +x "$STUBS/curl" "$STUBS/collie" "$STUBS/installer.sh" "$STUBS/hc" "$STUBS/herdr" "$STUBS/hc-installer.sh" "$STUBS/herdr-installer.sh" "$STUBS/rex" "$STUBS/ifconfig" "$STUBS/ip" "$STUBS/uname" "$STUBS/tailcat" "$STUBS/brew" "$STUBS/nc" "$STUBS/ssh-keygen" "$STUBS/launchctl" "$STUBS/systemctl" "$STUBS/dumbpipe" "$STUBS/dumbpipe-old" "$STUBS/dumbpipe-relay" "$STUBS/cargo"
 
 # ---- the harness --------------------------------------------------------------------------------------------------------
 
@@ -474,6 +488,9 @@ quote() {
 #   COLLIE_INSTALLED=0  a computer that has no Collie yet
 #   ASK=a,b,c         what the person types at each question, in order, one answer per comma (an empty answer is a bare Enter)
 #   ENVFILE=text      a Collie .env file that is already there
+#   REX_INSTALLED=1   a computer that has rex on its PATH, in a folder Collie does not look into on its own
+#   REX_INSTALLED=home  a computer that has rex in ~/.local/bin only (a place Collie looks into, but not on PATH)
+#   REX_INSTALLED=odd   a computer that has rex on its PATH, in a folder whose name has characters the script does not write
 #   LINUX=1           a computer that lists its addresses with `ip` and has no `ifconfig`
 #   TAILCAT_INSTALLED=1  a computer that has tailcat already
 #   TC_KEY=1          a saved tailcat key named herdogr exists already
@@ -525,6 +542,7 @@ run_case() {
     hc_installed=1
     herdr_installed=0
     muxask=0
+    rex_installed=0
     linux=0
     tc_installed=0
     tc_key=0
@@ -547,6 +565,15 @@ run_case() {
             HC_INSTALLED=0) hc_installed=0 ;;
             HERDR_INSTALLED=1) herdr_installed=1 ;;
             MUXASK=1) muxask=1 ;;
+            REX_INSTALLED=1) rex_installed=1 ;;
+            REX_INSTALLED=home) rex_installed=home ;;
+            REX_INSTALLED=odd)
+                rex_installed=odd
+                # the folder goes first on PATH when the wrapper runs, so the word PATH stays a word here
+                mkdir -p "$sandbox/odd&dir"
+                # shellcheck disable=SC2016  # $PATH must reach the wrapper as text, not be expanded here
+                printf 'export PATH=%s:$PATH\n' "$(quote "$sandbox/odd&dir")" >>"$wrapper"
+                ;;
             LINUX=1) linux=1 ;;
             TAILCAT_INSTALLED=1) tc_installed=1 ;;
             TC_KEY=1) tc_key=1 ;;
@@ -582,6 +609,14 @@ run_case() {
     if [ "$installed" = 1 ]; then cp "$STUBS/collie" "$sandbox/path/collie"; fi
     if [ "$hc_installed" = 1 ]; then cp "$STUBS/hc" "$sandbox/path/hc"; fi
     if [ "$herdr_installed" = 1 ]; then cp "$STUBS/herdr" "$sandbox/path/herdr"; fi
+    if [ "$rex_installed" = 1 ]; then cp "$STUBS/rex" "$sandbox/path/rex"; fi
+    if [ "$rex_installed" = home ]; then
+        mkdir -p "$sandbox/home/.local/bin"
+        cp "$STUBS/rex" "$sandbox/home/.local/bin/rex"
+    fi
+    if [ "$rex_installed" = odd ]; then
+        cp "$STUBS/rex" "$sandbox/odd&dir/rex"
+    fi
     if [ "$linux" = 1 ]; then cp "$STUBS/ip" "$sandbox/path/ip"; else cp "$STUBS/ifconfig" "$sandbox/path/ifconfig"; fi
     for stub in uname launchctl systemctl; do cp "$STUBS/$stub" "$sandbox/path/$stub"; done
     if [ "$no_brew" != 1 ]; then cp "$STUBS/brew" "$sandbox/path/brew"; fi
@@ -1277,6 +1312,95 @@ run_case "env names the other mux, dry run" ENVFILE="COLLIE_MUX=herdr" -- --tail
 expect_rc 0
 expect_out "from herdr to herdr-core"
 expect_env_line "COLLIE_MUX=herdr"
+
+# ---- Rex: the third terminal program (Collie's support for it is an experiment) ----------------------------------------------
+
+# Rex is in ~/.local/bin, a place Collie looks into by itself: its server is started before Collie, Collie is told to drive it,
+# and nothing is written about where rex is.
+run_case "rex named, installed in ~/.local/bin" REX_INSTALLED=home -- --tailscale --mux rex --yes
+expect_rc 0
+expect_called "rex server start"
+expect_called "collie start [mux=rex]"
+expect_order "rex server start" "collie start"
+expect_env_line "COLLIE_MUX=rex"
+expect_no_env "COLLIE_REX_BIN"
+expect_not_called "hc server start"
+expect_not_called "herdr status"
+expect_out "the Rex server runs"
+
+# Rex is on PATH in a folder Collie does not search (a background service has no PATH of a shell): the .env names its full path.
+run_case "rex on PATH, outside Collie's places" REX_INSTALLED=1 -- --tailscale --mux rex --yes
+expect_rc 0
+expect_called "rex server start"
+expect_env_line "COLLIE_REX_BIN=$sandbox/path/rex"
+expect_env_line "COLLIE_MUX=rex"
+expect_order "rex server start" "collie start"
+expect_out "Add COLLIE_REX_BIN"
+
+# The person named the binary already: it is left as it is, in the plan too.
+run_case "rex binary already named in the .env" REX_INSTALLED=1 ENVFILE="COLLIE_REX_BIN=/somewhere/rex" -- --tailscale --mux rex --yes
+expect_rc 0
+expect_env_line "COLLIE_REX_BIN=/somewhere/rex"
+expect_no_out "Add COLLIE_REX_BIN"
+
+# A path with characters the script does not write into the .env: it says so and leaves the line to the person.
+run_case "rex path with odd characters" REX_INSTALLED=odd -- --tailscale --mux rex --yes
+expect_rc 0
+expect_called "collie start [mux=rex]"
+expect_no_env "COLLIE_REX_BIN"
+expect_out "Leave COLLIE_REX_BIN alone"
+expect_out "warning: Collie will not find rex"
+
+# Rex is not installed: Collie is installed (step 1), then the script stops and says where to get Rex; it never downloads it and
+# never starts Collie. Running it again after the install is safe.
+run_case "rex missing" COLLIE_INSTALLED=0 -- --tailscale --mux rex --yes
+expect_rc 3
+expect_called "installer ran"
+expect_out "does not install it"
+expect_out "https://www.superlogical.com/rex/docs/installation"
+expect_not_called "rex server start"
+expect_not_called "collie start"
+expect_not_called "download https://releases.herdr.dev"
+expect_not_called "download https://herdr.dev"
+expect_not_called "superlogical"
+
+# The plan says the same before anything happens, and a dry run changes nothing.
+run_case "rex missing, dry run" -- --tailscale --mux rex --dry-run
+expect_rc 0
+expect_out "Rex is not installed, and this script does not install it"
+expect_not_called "rex server start"
+run_case "rex installed, dry run" REX_INSTALLED=home -- --tailscale --mux rex --dry-run
+expect_rc 0
+expect_out "rex is already installed"
+expect_out "rex server start"
+expect_not_called "rex server start"
+
+# The server refuses to start: stop before Collie starts.
+run_case "rex server start fails" REX_INSTALLED=home STUB_REX_START_RC=1 -- --tailscale --mux rex --yes
+expect_rc 4
+expect_out "could not start the Rex server"
+expect_not_called "collie start"
+
+# Collie's .env names another program: the line is replaced where it stands, as for the other two, and Collie is restarted.
+run_case "env names herdr-core, rex is picked" REX_INSTALLED=home ENVFILE="COLLIE_MUX=herdr-core" -- --tailscale --mux rex --yes
+expect_rc 0
+expect_env_line "COLLIE_MUX=rex"
+expect_no_env_line "COLLIE_MUX=herdr-core"
+expect_called "collie restart"
+
+# The question knows Rex as its third answer, by number or by name, and marks it when it is installed.
+run_case "ask: third answer" MUXASK=1 REX_INSTALLED=home ASK=3 -- --tailscale --yes
+expect_rc 0
+expect_out "3) rex"
+expect_out "(installed)"
+expect_called "collie start [mux=rex]"
+run_case "ask: rex by name" MUXASK=1 REX_INSTALLED=home ASK=rex -- --tailscale --yes
+expect_rc 0
+expect_called "collie start [mux=rex]"
+run_case "ask: fourth answer does not exist" MUXASK=1 ASK=4 -- --tailscale --yes
+expect_rc 1
+expect_out "is not 1, 2 or 3"
+expect_not_called "collie start"
 run_case "env names the other mux, declined" ENVFILE="COLLIE_MUX=herdr" ASK=n -- --tailscale --mux herdr-core
 expect_rc 6
 expect_env_line "COLLIE_MUX=herdr"
