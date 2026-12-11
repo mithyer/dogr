@@ -397,7 +397,7 @@ twelve as the app).
 | `tools/whatsnew.mjs` | Keeps that data file up to date from the App Store and publishes the page (see below) |
 | `lang.js` | The twelve languages and the rules that pick one (cookie, then `Accept-Language`, then English; a country to a language). Used by the Worker, the build and the page |
 | `app-store.js` | The App Store address `/get` leads to (`APP_STORE_URL`). It is not in `worker.js` because a Worker must export only its handler: the current Cloudflare runtime refuses other exports, which also broke `wrangler dev` |
-| `desktop-download.js` | Where the desktop downloads come from: the public GitHub repositories of the releases (`DESKTOP_REPOSITORY` for Mac and Windows, `DESKTOP_OPEN_REPOSITORY` for Linux), the five addresses and the kind of computer each is for (`DESKTOP_DOWNLOADS`), the address of each small file (`desktopFileUrl`: `update/` for a Mac, `download/` for Windows and Linux), the page to fall back to (`desktopReleasesUrl`) and the reading of the file (`desktopPackageUrl`). Its own file for the same reason as `app-store.js` |
+| `desktop-download.js` | Where the desktop downloads come from: the public GitHub repository of the releases (`DESKTOP_REPOSITORY`, `mithyer/dogr-desktop`, small files on `release-feeds`), the five addresses and the kind of computer each is for (`DESKTOP_DOWNLOADS`), the address of each small file (`desktopFileUrl`: `update/` for a Mac, `download/` for Windows and Linux), the page to fall back to (`desktopReleasesUrl`) and the reading of the file (`desktopPackageUrl`). Its own file for the same reason as `app-store.js` |
 | `build-site.mjs` | Builds `dist/` (git-ignored): one page per language at `/<code>/`, `/<code>/whatsnew/`, `/<code>/desktop/` and `/<code>/desktop/whatsnew/`, `sitemap.xml`, `robots.txt` and the files above. It refuses to build when a language lacks a key, has a key too many, an empty text, other markup than English or another number |
 | `worker.js` | Answers `/setup.sh` (passes through the script on the `main` branch of this repository, kept for 60 seconds; anything that does not start with `#!/bin/sh` becomes an error status, so a broken answer never reaches `\| sh`), `/`, `/whatsnew` and `/desktop` (send the visitor to the page in their language), `/get` (a temporary redirect to the app's page in the App Store, `APP_STORE_URL` of `app-store.js`; the download badges and the QR code of the home page point here, so the target can change without making the code again) `/get/mac` and `/get/mac-intel` (a temporary redirect to the newest Mac disk image for Apple Silicon and for Intel, see below) and `/_geo` (a language suggested by the country of the request, nothing else) |
 | `wrangler.jsonc` | Names the Worker `dogr-site`, runs `node build-site.mjs` before every deploy, serves `dist/`, sends only `/setup.sh`, `/`, `/get`, `/get/mac`, `/get/mac-intel`, `/get/windows`, `/get/linux`, `/get/linux-arm64`, `/_geo`, `/whatsnew`, `/whatsnew/`, `/desktop` and `/desktop/` to `worker.js`, and attaches the domain `dogr.dev` |
@@ -433,29 +433,24 @@ buttons, `/get/mac` (Apple Silicon), `/get/mac-intel` (Intel), `/get/windows` (6
 `/get/linux-arm64` (Arm64), a line that tells people how to see which kind of Mac they have, a line that says the Windows version is
 an unsigned early preview in a ZIP file, and a line that says the same of the Linux version, a `.tar.gz` archive with an
 `install.sh`. The releases
-of the desktop app are in the public repository `mithyer/dogr-desktop-publish`, one release per kind of computer (the tag ends in
-`-macos-arm64`, `-macos-x86_64` or `-windows-x86_64`), so GitHub's "latest release" cannot say which one is newest. The release
-script of the desktop app (`tools/desktop-publish.py` in its repository) therefore writes one small file per kind of computer on the
-`main` branch of that repository: `update/macos-arm64.json` and `update/macos-x86_64.json` after every stable macOS release (the
-desktop app reads the same files to find out about a new version), and `download/windows-x86_64.json` after every Windows
-release (Windows releases are always GitHub pre-releases and the Windows app does not read the file; it is only for this site).
+of the desktop app are in the open source repository `mithyer/dogr-desktop`: one GitHub release per version holds the packages of all
+five kinds of computer (the file names end in `-macos-arm64`, `-macos-x86_64`, `-windows-x86_64`, `-linux-x86_64` or
+`-linux-arm64`), so GitHub's "latest release" cannot say which package fits which computer. The release script of the desktop app
+(`tools/desktop-publish.py --open` in its repository) therefore writes one small file per kind of computer on the orphan branch
+`release-feeds` of that repository: `update/macos-arm64.json` and `update/macos-x86_64.json` after every stable release (the
+desktop app reads the same files to find out about a new version), and `download/<kind>.json` for Windows and both kinds of Linux
+after every release, stable or preview (the Windows and Linux apps do not read those files; they are only for this site).
 The Worker reads the file (kept by Cloudflare for 60 seconds, so a new release reaches the buttons within about a minute and needs
-no deployment), takes the tag and the name of the package from it (a disk image on a Mac, a ZIP on Windows), and answers with a
-302 to `https://github.com/mithyer/dogr-desktop-publish/releases/download/<tag>/<name>`. Nothing in the file is used as an address:
-the tag and the name must match strict patterns (the name starts with `Dogr-` and ends with `-<kind>.dmg` or `-<kind>.zip`), the
-address is built in `desktop-download.js` from the fixed repository, and the `target` of the file must be the kind that was asked
-for. When the file is missing (no such release yet), cannot be read or does not pass these checks, the answer is a 302 to the
-releases page of that repository, so a visitor never sees an error text. A preview macOS release (the script's `prerelease`
-setting) does not write its file, so previews are never offered here; a Windows release is the one exception, because it is always
-a preview.
-
-Linux (`linux-x86_64` and `linux-arm64`) does not come from that repository: it is published by the open source repository
-`mithyer/dogr-desktop` itself (`tools/desktop-publish.py --open`, one GitHub release for all five kinds of computer), whose script
-writes `download/linux-x86_64.json` and `download/linux-arm64.json` on its orphan branch `release-feeds`. The Worker reads those
-files the same way (field `tar_gz`, name ending `-<kind>.tar.gz`, address built from `mithyer/dogr-desktop`). Until that repository
-has its first release the files do not exist, so both Linux buttons land on `https://github.com/mithyer/dogr-desktop/releases` (the
-open source repository's own releases page, not the one of the Mac and Windows packages); once it is published they lead straight
-to the archive, with no change to the site. The desktop page also links to the source code of that repository.
+no deployment), takes the tag and the name of the package from it (a disk image on a Mac, a ZIP on Windows, a `.tar.gz` archive on
+Linux), and answers with a 302 to `https://github.com/mithyer/dogr-desktop/releases/download/<tag>/<name>`. Nothing in the file is
+used as an address: the tag and the name must match strict patterns (the name starts with `Dogr-` and ends with `-<kind>.dmg`,
+`-<kind>.zip` or `-<kind>.tar.gz`), the address is built in `desktop-download.js` from the fixed repository, and the `target` of the
+file must be the kind that was asked for. When the file is missing (no such release yet), cannot be read or does not pass these
+checks, the answer is a 302 to `https://github.com/mithyer/dogr-desktop/releases`, so a visitor never sees an error text. A
+preview release (the script's `prerelease` setting) does not write the Mac files, so a preview is never offered to a Mac here;
+Windows and Linux files are written for every release. Until the move on 2026-12-11 the Mac and Windows packages came from the
+older repository `mithyer/dogr-desktop-publish`, which stays at 0.2.6 and is no longer read. The desktop page also links to the
+source code of the open source repository.
 
 The "Dogr Desktop" page (`/desktop`, built from `site/desktop.html` in all twelve languages) is reached from the "Desktop app" link in the
 top bar of the home page and from a link in the download card. It says why the desktop app exists (in the author's voice, without blaming

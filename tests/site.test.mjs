@@ -45,7 +45,7 @@ import {
   pickLanguage,
 } from "../lang.js";
 import { APP_STORE_URL } from "../app-store.js";
-import { DESKTOP_DOWNLOADS, DESKTOP_OPEN_RELEASES_URL, DESKTOP_RELEASES_URL, desktopFileUrl, desktopPackageUrl, desktopReleasesUrl } from "../desktop-download.js";
+import { DESKTOP_DOWNLOADS, DESKTOP_RELEASES_URL, desktopFileUrl, desktopPackageUrl, desktopReleasesUrl } from "../desktop-download.js";
 import worker from "../worker.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -1006,7 +1006,7 @@ describe("worker: /get/mac", () => {
       dmg: { name: `Dogr-0.2.0-0123456789ab-${target}.dmg`, size: 1, sha256: "0".repeat(64) },
       ...over,
     });
-  const arm = "https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.0-macos-arm64/Dogr-0.2.0-0123456789ab-macos-arm64.dmg";
+  const arm = "https://github.com/mithyer/dogr-desktop/releases/download/v0.2.0-macos-arm64/Dogr-0.2.0-0123456789ab-macos-arm64.dmg";
 
   /** Replaces the network with one answer and records the addresses that were asked. */
   function upstream(make) {
@@ -1027,22 +1027,22 @@ describe("worker: /get/mac", () => {
       "/get/linux": "linux-x86_64",
       "/get/linux-arm64": "linux-arm64",
     });
-    assert.equal(desktopFileUrl("macos-arm64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop-publish/main/update/macos-arm64.json");
-    // Windows has no update file: the release script writes a download file for the site in its own folder.
-    assert.equal(desktopFileUrl("windows-x86_64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop-publish/main/download/windows-x86_64.json");
-    // Linux is published in the open source repository itself, and its small files live on the orphan branch of the release script.
+    assert.equal(desktopFileUrl("macos-arm64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop/release-feeds/update/macos-arm64.json");
+    // Every small file lives on the orphan branch of the open source repository. Windows and Linux have no update file: the release
+    // script writes a download file for the site in its own folder.
+    assert.equal(desktopFileUrl("windows-x86_64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop/release-feeds/download/windows-x86_64.json");
     assert.equal(desktopFileUrl("linux-x86_64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop/release-feeds/download/linux-x86_64.json");
     assert.equal(desktopFileUrl("linux-arm64"), "https://raw.githubusercontent.com/mithyer/dogr-desktop/release-feeds/download/linux-arm64.json");
     assert.throws(() => desktopFileUrl("constructor"));
-    // The page to fall back to is the one of the repository that holds that kind's packages.
+    // Every kind falls back to the one releases page that holds all the packages.
     assert.equal(desktopReleasesUrl("macos-arm64"), DESKTOP_RELEASES_URL);
     assert.equal(desktopReleasesUrl("windows-x86_64"), DESKTOP_RELEASES_URL);
     assert.equal(desktopReleasesUrl("linux-x86_64"), "https://github.com/mithyer/dogr-desktop/releases");
-    assert.equal(desktopReleasesUrl("linux-arm64"), DESKTOP_OPEN_RELEASES_URL);
+    assert.equal(desktopReleasesUrl("linux-arm64"), DESKTOP_RELEASES_URL);
     assert.throws(() => desktopReleasesUrl("constructor"));
   });
 
-  test("Linux is sent to the archive its download file names, and to the open source releases page until there is one", async () => {
+  test("Linux is sent to the archive its download file names, and to the releases page when the file cannot be used", async () => {
     const archive = (arch) => `Dogr-0.3.0-0123456789ab-linux-${arch}.tar.gz`;
     const linuxFeed = (arch) =>
       JSON.stringify({ schema: 1, target: `linux-${arch}`, version: "0.3.0", tag: "v0.3.0", tar_gz: { name: archive(arch), size: 1, sha256: "0".repeat(64) } });
@@ -1054,21 +1054,21 @@ describe("worker: /get/mac", () => {
       assert.match(answer.headers.get("cache-control"), /no-store/);
       assert.deepEqual(asked, [desktopFileUrl(`linux-${arch}`)]);
     }
-    // Before the first release the small file does not exist: the visitor lands on the releases page of the open source repository
-    // (not on the one of the Mac and Windows packages), however GitHub fails to answer.
+    // When the small file does not exist, is damaged or cannot be read, the visitor lands on the releases page of the open source
+    // repository, however GitHub fails to answer.
     upstream(() => new Response("not found", { status: 404 }));
-    assert.equal((await worker.fetch(desktopRequest("/get/linux"), {})).headers.get("location"), DESKTOP_OPEN_RELEASES_URL);
+    assert.equal((await worker.fetch(desktopRequest("/get/linux"), {})).headers.get("location"), DESKTOP_RELEASES_URL);
     upstream(() => new Response("{ not json"));
-    assert.equal((await worker.fetch(desktopRequest("/get/linux-arm64"), {})).headers.get("location"), DESKTOP_OPEN_RELEASES_URL);
+    assert.equal((await worker.fetch(desktopRequest("/get/linux-arm64"), {})).headers.get("location"), DESKTOP_RELEASES_URL);
     globalThis.fetch = async () => {
       throw new Error("offline");
     };
-    assert.equal((await worker.fetch(desktopRequest("/get/linux"), {})).headers.get("location"), DESKTOP_OPEN_RELEASES_URL);
+    assert.equal((await worker.fetch(desktopRequest("/get/linux"), {})).headers.get("location"), DESKTOP_RELEASES_URL);
     // A file of the other kind of Linux PC, of a Mac or of Windows is never used for it.
     upstream(() => new Response(linuxFeed("x86_64")));
-    assert.equal((await worker.fetch(desktopRequest("/get/linux-arm64"), {})).headers.get("location"), DESKTOP_OPEN_RELEASES_URL);
+    assert.equal((await worker.fetch(desktopRequest("/get/linux-arm64"), {})).headers.get("location"), DESKTOP_RELEASES_URL);
     upstream(() => new Response(feed("macos-arm64")));
-    assert.equal((await worker.fetch(desktopRequest("/get/linux"), {})).headers.get("location"), DESKTOP_OPEN_RELEASES_URL);
+    assert.equal((await worker.fetch(desktopRequest("/get/linux"), {})).headers.get("location"), DESKTOP_RELEASES_URL);
     // Linux answers only to GET and HEAD like the others.
     assert.equal((await worker.fetch(desktopRequest("/get/linux", "POST"), {})).status, 405);
   });
@@ -1080,7 +1080,7 @@ describe("worker: /get/mac", () => {
     );
     const answer = await worker.fetch(desktopRequest("/get/windows"), {});
     assert.equal(answer.status, 302);
-    assert.equal(answer.headers.get("location"), `https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.1-windows-x86_64/${zip}`);
+    assert.equal(answer.headers.get("location"), `https://github.com/mithyer/dogr-desktop/releases/download/v0.2.1-windows-x86_64/${zip}`);
     assert.match(answer.headers.get("cache-control"), /no-store/);
     assert.deepEqual(asked, [desktopFileUrl("windows-x86_64")]);
     // A Mac file does not serve Windows, and a disk image is never offered to it.
@@ -1100,7 +1100,7 @@ describe("worker: /get/mac", () => {
     const other = await worker.fetch(desktopRequest("/get/mac-intel?utm=x"), {});
     assert.equal(
       other.headers.get("location"),
-      "https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.0-macos-x86_64/Dogr-0.2.0-0123456789ab-macos-x86_64.dmg",
+      "https://github.com/mithyer/dogr-desktop/releases/download/v0.2.0-macos-x86_64/Dogr-0.2.0-0123456789ab-macos-x86_64.dmg",
     );
     assert.deepEqual(intel, [desktopFileUrl("macos-x86_64")]);
   });
@@ -1165,13 +1165,13 @@ describe("desktop-download: reading a small file", () => {
   test("a good file gives an address inside the fixed repository", () => {
     assert.equal(
       read(good()),
-      "https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.0-macos-arm64/Dogr-0.2.0-0123456789ab-macos-arm64.dmg",
+      "https://github.com/mithyer/dogr-desktop/releases/download/v0.2.0-macos-arm64/Dogr-0.2.0-0123456789ab-macos-arm64.dmg",
     );
   });
 
   test("an address written in the file is never used", () => {
     const answer = read(good({ url: "https://evil.example/x.dmg", release_url: "https://evil.example/" }));
-    assert.match(answer, /^https:\/\/github\.com\/mithyer\/dogr-desktop-publish\/releases\/download\//);
+    assert.match(answer, /^https:\/\/github\.com\/mithyer\/dogr-desktop\/releases\/download\//);
   });
 
   test("a tag or a name that could change the path is refused", () => {
@@ -1206,7 +1206,7 @@ describe("desktop-download: reading a small file", () => {
     const readWindows = (text) => desktopPackageUrl(text, "windows-x86_64");
     assert.equal(
       readWindows(windows()),
-      "https://github.com/mithyer/dogr-desktop-publish/releases/download/v0.2.1-windows-x86_64/Dogr-0.2.1-0123456789ab-windows-x86_64.zip",
+      "https://github.com/mithyer/dogr-desktop/releases/download/v0.2.1-windows-x86_64/Dogr-0.2.1-0123456789ab-windows-x86_64.zip",
     );
     for (const name of ["Dogr-1-windows-x86_64.dmg", "Dogr-1-macos-arm64.zip", "../Dogr-1-windows-x86_64.zip", "Dogr-1..2-windows-x86_64.zip", "Other-1-windows-x86_64.zip", "Dogr-1-windows-x86_64.zip?x=1", "", 7, null]) {
       assert.equal(readWindows(windows({}, { name })), null, JSON.stringify(name));
