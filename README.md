@@ -453,7 +453,9 @@ file must be the kind that was asked for. When the file is missing (no such rele
 checks, the answer is a 302 to `https://github.com/mithyer/dogr-desktop/releases`, so a visitor never sees an error text. A
 preview release (the script's `prerelease` setting) does not write the Mac files, so a preview is never offered to a Mac here;
 Windows and Linux files are written for every release. Until the move on 2026-12-11 the Mac and Windows packages came from the
-older repository `mithyer/dogr-desktop-publish`, which stays at 0.2.6 and is no longer read. The desktop page also links to the
+older repository `mithyer/dogr-desktop-publish`. The site no longer reads it, but Dogr Desktop 0.2.6 and older still do (the address
+is written into those programs), so it also holds a copy of the 0.3.1 Mac packages and update files, which lets those apps update
+themselves once; later versions are published only in `mithyer/dogr-desktop`. The desktop page also links to the
 source code of the open source repository.
 
 The "Dogr Desktop" page (`/desktop`, built from `site/desktop.html` in all twelve languages) is reached from the "Desktop app" link in the
