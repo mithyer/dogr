@@ -378,6 +378,9 @@ export function renderPage(template, values, code, { folder = HOME_FOLDER, compu
     languages: languageItems(code, folder),
     // Apple's own "Download on the App Store" badge in this language (site/img/appstore/<code>.svg, unchanged files).
     badge: `/img/appstore/${code}.svg`,
+    // The picture beside a link card on X, Slack and the like: the app icon as a PNG (those services cannot draw an SVG), with the
+    // full address because they read the page without knowing where it lives. TEST:site.test.mjs[a shared link has a picture]
+    shareImage: `${ORIGIN}/img/share-icon.png`,
     ...extra,
   };
   return stripComments(template).replace(PLACEHOLDER, (_whole, kind, key) => {

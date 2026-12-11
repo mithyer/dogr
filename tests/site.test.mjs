@@ -745,6 +745,33 @@ describe("the real site", () => {
     }
   });
 
+  // X, Slack and others draw the picture beside a link from og:image; without it (or without twitter:card) the card has no picture.
+  // TEST target of build-site.mjs `shareImage`.
+  test("a shared link has a picture: every page of the four kinds names the same square PNG", () => {
+    const image = `https://dogr.dev/img/share-icon.png`;
+    // The home page's folder is "" (join skips it); the others end with a slash.
+    const folders = ["", WHATSNEW_FOLDER, DESKTOP_FOLDER, DESKTOP_WHATSNEW_FOLDER];
+    for (const { code } of LANGUAGES) {
+      for (const folder of folders) {
+        const page = readFileSync(join(out, code, folder, "index.html"), "utf8");
+        const where = `${code}/${folder}`;
+        assert.ok(page.includes(`<meta property="og:image" content="${image}">`), `${where}: og:image`);
+        assert.ok(page.includes('<meta name="twitter:card" content="summary">'), `${where}: twitter:card`);
+        assert.ok(page.includes('<meta property="og:image:alt" content="Dogr">'), `${where}: the picture's description`);
+      }
+    }
+    // The file itself: a PNG (X cannot read an SVG), square, at least 144 px (X's smallest) and under 5 MB.
+    const file = readFileSync(join(out, "img", "share-icon.png"));
+    assert.equal(file.subarray(1, 4).toString(), "PNG");
+    const width = file.readUInt32BE(16);
+    const height = file.readUInt32BE(20);
+    assert.equal(width, height, "the picture is square");
+    assert.ok(width >= 144 && file.length < 5 * 1024 * 1024, `size ${width}px, ${file.length} bytes`);
+    // The size the pages declare is the file's real size.
+    const home = readFileSync(join(out, "en", "index.html"), "utf8");
+    assert.ok(home.includes(`og:image:width" content="${width}"`) && home.includes(`og:image:height" content="${height}"`));
+  });
+
   test("a page cannot be rendered when the template asks for something that does not exist", () => {
     const { strings } = loadStrings(STRINGS_FILE);
     assert.throws(() => renderPage("{{missing.key}}", strings.en, "en"), /missing "missing.key"/);
