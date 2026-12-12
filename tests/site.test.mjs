@@ -624,10 +624,19 @@ describe("the real site", () => {
       assert.ok(page.includes(`data-folder="desktop/"`) && page.includes(`data-current="${code}"`), `${code}: page.js knows which page the menu is on`);
       assert.ok(page.includes(`<span>${name}</span>`), `${code}: the button shows the language name`);
       assert.ok(page.includes(`<a href="/${code}/">`), `${code}: the way back to the home page of this language`);
-      // Both kinds of Mac and Windows can be downloaded at the top and at the bottom, through the addresses the Worker answers.
+      // Both kinds of Mac, Windows and both kinds of Linux can be downloaded at the top and at the bottom, through the addresses the Worker answers.
       assert.equal((page.match(/href="\/get\/mac"/g) ?? []).length, 2, `${code}: Apple Silicon button twice`);
       assert.equal((page.match(/href="\/get\/mac-intel"/g) ?? []).length, 2, `${code}: Intel button twice`);
       assert.equal((page.match(/href="\/get\/windows"/g) ?? []).length, 2, `${code}: Windows button twice`);
+      assert.equal((page.match(/href="\/get\/linux"/g) ?? []).length, 2, `${code}: Linux x86_64 button twice`);
+      assert.equal((page.match(/href="\/get\/linux-arm64"/g) ?? []).length, 2, `${code}: Linux Arm64 button twice`);
+      // The open-source notice and full repository address appear both in the hero and in the download card.
+      assert.equal(
+        (page.match(/<a href="https:\/\/github\.com\/mithyer\/dogr-desktop">https:\/\/github\.com\/mithyer\/dogr-desktop<\/a>/g) ?? []).length,
+        2,
+        `${code}: open-source repository address in hero and download card`,
+      );
+      assert.ok(page.includes('<p class="oss">') && page.includes("Apache-2.0"), `${code}: open-source notice with Apache-2.0`);
       // The three screenshots are real files, each with a description.
       for (const picture of ["desktop-overview.png", "desktop-dark.png", "desktop-worktree.png"]) {
         assert.ok(page.includes(`src="/img/${picture}"`), `${code}: ${picture}`);

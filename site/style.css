@@ -335,6 +335,10 @@ footer p { margin: 0 0 8px; max-width: 760px; }
 .dt .crumb a { color: var(--muted); text-decoration: none; }
 .dt .crumb a::before { content: "\2190\00a0"; }
 .dt .crumb a:hover { color: var(--ink); }
+/* Open-source announcement and repository address shown below the hero download buttons on /desktop. */
+.dt .oss { font-size: 16px; color: var(--ink); margin: 16px 0 10px; }
+.dt .oss a, .download p.deskhint a { hyphens: none; }
+.nowrap { white-space: nowrap; }
 /* A picture of the whole app window: the full width of the column, with the smaller corners a window has. */
 .shot.wide { margin-top: 36px; }
 .shot.wide .frame { border-radius: 14px; }
@@ -355,3 +359,4 @@ footer p { margin: 0 0 8px; max-width: 760px; }
 /* In the download card at the bottom, the page has no card around the section, so the margin of the home page's card goes. */
 .dt .download.deskdl { margin-top: 0; }
 .download p.deskhint a { color: inherit; }
+.download p.deskhint a:hover { text-decoration-color: var(--cream); }

@@ -490,8 +490,9 @@ preview release (the script's `prerelease` setting) does not write the Mac files
 Windows and Linux files are written for every release. Until the move on 2026-12-11 the Mac and Windows packages came from the
 older repository `mithyer/dogr-desktop-publish`. The site no longer reads it, but Dogr Desktop 0.2.6 and older still do (the address
 is written into those programs), so it also holds a copy of the 0.3.1 Mac packages and update files, which lets those apps update
-themselves once; later versions are published only in `mithyer/dogr-desktop`. The desktop page also links to the
-source code of the open source repository.
+themselves once; later versions are published only in `mithyer/dogr-desktop`. The desktop page states that Dogr Desktop is open
+source under Apache-2.0 and shows the `https://github.com/mithyer/dogr-desktop` repository address in both the hero and the
+download card.
 
 The "Dogr Desktop" page (`/desktop`, built from `site/desktop.html` in all twelve languages) is reached from the "Desktop app" link in the
 top bar of the home page and from a link in the download card. It says why the desktop app exists (in the author's voice, without blaming
