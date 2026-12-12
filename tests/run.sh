@@ -59,9 +59,20 @@ case $url in
         echo "health $url" >>"$STUB_LOG"
         case $url in
             "$STUB_LOCAL_URL"*) [ "${STUB_HEALTH_LOCAL:-up}" = up ] || exit 22 ;;
+            # The second Collie once it is in the crew: it listens for the crew only (mutual TLS), so a plain http health check on its
+            # port gets no answer (found by running the real Collie twice); only the first Collie keeps answering.
+            http://127.0.0.1:*) if ls "$HOME"/.stub-joined-* >/dev/null 2>&1; then exit 22; fi ;;
             *) [ "${STUB_HEALTH_PHONE:-up}" = up ] || exit 22 ;;
         esac
         printf '{"ok":true,"version":"1.27.0","deposed":false}\n'
+        ;;
+    # The probe for a free port of the second Collie (the root of 127.0.0.1:PORT): curl exits with 7 when nothing listens, and
+    # with 0 when something answers. STUB_BUSY_PORTS is the comma list of the ports that answer.
+    http://127.0.0.1:[0-9]*/)
+        port=${url#http://127.0.0.1:}
+        port=${port%/}
+        case ",${STUB_BUSY_PORTS:-}," in *",$port,"*) exit 0 ;; esac
+        exit 7
         ;;
     *)
         [ "${STUB_DOWNLOAD:-ok}" = ok ] || exit 22
@@ -91,6 +102,50 @@ EOF
 cat >"$STUBS/collie" <<'EOF'
 #!/bin/sh
 echo "collie $* [mux=${COLLIE_MUX:-none}]" >>"$STUB_LOG"
+# A command for a second Collie carries --instance NAME after the verb words.
+inst=
+prev=
+for word in "$@"; do
+    if [ "$prev" = --instance ]; then inst=$word; fi
+    prev=$word
+done
+if [ -n "$inst" ]; then
+    sibenv=$HOME/.config/herdr/plugins/config/herdr.$inst/.env
+    # `collie crew join` writes this; `status` then says the instance is in a crew
+    marker=$HOME/.stub-joined-$inst
+    case $1 in
+        start | restart)
+            # The real Collie refuses to start an instance that has no .env yet.
+            [ -f "$sibenv" ] || { echo "no .env for $inst"; exit 1; }
+            [ "${STUB_SIB_START_RC:-0}" = 0 ] || { echo "start went wrong"; exit "$STUB_SIB_START_RC"; }
+            echo "  ✓ Collie is running · v1.27.0"
+            ;;
+        status)
+            mux=$(sed -n 's/^COLLIE_MUX=//p' "$sibenv" 2>/dev/null | tail -n 1)
+            port=$(sed -n 's/^COLLIE_PORT=//p' "$sibenv" 2>/dev/null | tail -n 1)
+            crew=solo
+            if [ -f "$marker" ]; then crew=peer; fi
+            # A member sees the lead in its census, with the lead's own program: it must not be read as the member's own
+            census=
+            if [ -f "$marker" ]; then census=',"census":{"members":[{"role":"lead","version":"0.0.1","mux":"zz-lead-program"}]}'; fi
+            printf '{"running":true,"version":"1.27.0","instance":"%s","port":%s,"mux":"%s","localUrl":"http://127.0.0.1:%s","phoneUrl":null,"crew":"%s","pairedDevices":0%s}\n' \
+                "$inst" "${port:-0}" "${STUB_SIB_MUX_REPORT:-$mux}" "${port:-0}" "$crew" "$census"
+            ;;
+        crew)
+            if [ "$2" = join ]; then
+                [ "${STUB_JOIN_RC:-0}" = 0 ] || { echo "could not join: the token sekrettoken0123456789sekrettoken0123456789.abcdef is not accepted"; exit 1; }
+                # the token comes from the file named with @, the way the real command reads it
+                tokenfile=
+                for word in "$@"; do case $word in @*) tokenfile=${word#@} ;; esac; done
+                [ "$(cat "$tokenfile" 2>/dev/null)" = "$STUB_INVITE_TOKEN" ] || { echo "the invite file does not hold the token"; exit 1; }
+                echo "join: token ok" >>"$STUB_LOG"
+                echo joined >"$marker"
+                echo "✓ joined the crew"
+            fi
+            ;;
+    esac
+    exit 0
+fi
 case $1 in
     version)
         # What the installed program says: the version the (stub) installer laid down last, else STUB_COLLIE_VERSION, else a Dogr
@@ -132,8 +187,22 @@ case $1 in
         # The .env wins over the environment, as in the real Collie; STUB_MUX_REPORT forces what it reports.
         mux=$(sed -n 's/^COLLIE_MUX=//p' "$HOME/.config/collie/.env" 2>/dev/null | tail -n 1)
         : "${mux:=${COLLIE_MUX:-herdr-core}}"
-        printf '{"running":true,"version":"1.27.0","instance":"default","port":8787,"mux":"%s","localUrl":"%s","phoneUrl":%s,"pairedDevices":0}\n' \
-            "${STUB_MUX_REPORT:-$mux}" "$STUB_LOCAL_URL" "$phone"
+        # A lead with a member lists it in its census, with the member's own program (and the same key names as the lead's own)
+        census=
+        if ls "$HOME"/.stub-joined-* >/dev/null 2>&1; then census=',"census":{"members":[{"role":"peer","version":"0.0.1","mux":"zz-member-program"}]}'; fi
+        printf '{"running":true,"version":"1.27.0","instance":"default","port":8787,"mux":"%s","localUrl":"%s","phoneUrl":%s,"crew":"%s","pairedDevices":0%s}\n' \
+            "${STUB_MUX_REPORT:-$mux}" "$STUB_LOCAL_URL" "$phone" "${STUB_LEAD_CREW:-solo}" "$census"
+        ;;
+    crew)
+        # `collie crew invite` on the first Collie: the token goes to standard output (one line), the notices to standard error.
+        if [ "$2" = invite ]; then
+            if [ "${STUB_INVITE_RC:-0}" != 0 ]; then
+                echo "could not make an invite for sekrettoken0123456789sekrettoken0123456789.abcdef" >&2
+                exit "$STUB_INVITE_RC"
+            fi
+            echo "Collie restarts to take the new member in." >&2
+            echo "$STUB_INVITE_TOKEN"
+        fi
         ;;
     push-keys)
         # What the real one does (shapes from collie/cli/push-keys.ts): STUB_PUSH_KEYS=new writes the key pair into the .env, and
@@ -488,6 +557,8 @@ quote() {
 #   COLLIE_INSTALLED=0  a computer that has no Collie yet
 #   ASK=a,b,c         what the person types at each question, in order, one answer per comma (an empty answer is a bare Enter)
 #   ENVFILE=text      a Collie .env file that is already there
+#   SIBENV=name|text  the .env of a second Collie (herdr.collie-NAME) that is already there, with that text
+#   SIB_JOINED=name   that second Collie is a member of the crew already
 #   REX_INSTALLED=1   a computer that has rex on its PATH, in a folder Collie does not look into on its own
 #   REX_INSTALLED=home  a computer that has rex in ~/.local/bin only (a place Collie looks into, but not on PATH)
 #   REX_INSTALLED=odd   a computer that has rex on its PATH, in a folder whose name has characters the script does not write
@@ -533,6 +604,7 @@ run_case() {
         echo "export STUB_IR_TARBALL=$IRDIR/dumbpipe.tar.gz"
         echo "export STUB_DUMBPIPE_RELAY=$STUBS/dumbpipe-relay"
         echo "export DOGR_DUMBPIPE_SHA256=$IRSUM"
+        echo "export STUB_INVITE_TOKEN=sekrettoken0123456789sekrettoken0123456789.abcdef"
         echo "export DOGR_TTY=$sandbox/tty"
         echo "export DOGR_SSH_HOST_KEY=$sandbox/hostkey.pub"
         echo "export DOGR_TRIES=2"
@@ -557,6 +629,8 @@ run_case() {
     no_hostkey=0
     ask=
     envfile=
+    sibenvs=
+    sibjoined=
     authkeys=
     mode="file"
     while [ $# -gt 0 ] && [ "$1" != "--" ]; do
@@ -588,6 +662,8 @@ run_case() {
             IR_OLDLOG=1) ir_oldlog=1 ;;
             ASK=*) ask=${1#ASK=} ;;
             ENVFILE=*) envfile=${1#ENVFILE=} ;;
+            SIBENV=*) sibenvs=${1#SIBENV=} ;;
+            SIB_JOINED=*) sibjoined=${1#SIB_JOINED=} ;;
             AUTHKEYS=*) authkeys=${1#AUTHKEYS=} ;;
             NO_NC=1) no_nc=1 ;;
             NO_KEYGEN=1) no_keygen=1 ;;
@@ -654,6 +730,11 @@ run_case() {
         mkdir -p "$sandbox/home/.config/collie"
         printf '%s\n' "$envfile" >"$sandbox/home/.config/collie/.env"
     fi
+    if [ -n "$sibenvs" ]; then
+        mkdir -p "$sandbox/home/.config/herdr/plugins/config/herdr.collie-${sibenvs%%|*}"
+        printf '%s\n' "${sibenvs#*|}" >"$sandbox/home/.config/herdr/plugins/config/herdr.collie-${sibenvs%%|*}/.env"
+    fi
+    if [ -n "$sibjoined" ]; then echo joined >"$sandbox/home/.stub-joined-collie-$sibjoined"; fi
     case $mode in
         file) OUT=$(
             env -i /bin/sh "$wrapper" "$SETUP" "$@" 2>&1 </dev/null
@@ -1279,9 +1360,10 @@ expect_out "herdr-core"
 run_case "mux without a value" -- --tailscale --mux
 expect_rc 1
 
-# Collie's .env already names another program: say so in the plan, and replace that line where it stands (Collie keeps the
-# .env as its own record, and a second COLLIE_MUX line would silently lose to the first).
-run_case "env names the other mux" ENVFILE="COLLIE_MUX=herdr" -- --tailscale --mux herdr-core --yes
+# Collie's .env already names another program and --switch-mux asks for the old way: say so in the plan, and replace that line where
+# it stands (Collie keeps the .env as its own record, and a second COLLIE_MUX line would silently lose to the first). Without
+# --switch-mux the picked program gets a second Collie instead (see "a second Collie" below).
+run_case "env names the other mux" ENVFILE="COLLIE_MUX=herdr" -- --tailscale --mux herdr-core --switch-mux --yes
 expect_rc 0
 expect_env_line "COLLIE_MUX=herdr-core"
 expect_no_env_line "COLLIE_MUX=herdr"
@@ -1291,16 +1373,16 @@ expect_out "COLLIE_MUX"
 run_case "env names the other mux, other lines stay" ENVFILE="# mine
 COLLIE_PORT=8790
 COLLIE_MUX=herdr
-COLLIE_X=1" -- --tailscale --mux herdr-core --yes
+COLLIE_X=1" -- --tailscale --mux herdr-core --switch-mux --yes
 expect_rc 0
 expect_env_line "# mine"
 expect_env_line "COLLIE_PORT=8790"
 expect_env_line "COLLIE_MUX=herdr-core"
 expect_env_line "COLLIE_X=1"
-run_case "env names the other mux, quoted" ENVFILE='COLLIE_MUX="herdr"' -- --tailscale --mux herdr-core --yes
+run_case "env names the other mux, quoted" ENVFILE='COLLIE_MUX="herdr"' -- --tailscale --mux herdr-core --switch-mux --yes
 expect_rc 0
 expect_env_line "COLLIE_MUX=herdr-core"
-run_case "env names the other mux, exported" ENVFILE="export COLLIE_MUX=herdr" -- --tailscale --mux herdr-core --yes
+run_case "env names the other mux, exported" ENVFILE="export COLLIE_MUX=herdr" -- --tailscale --mux herdr-core --switch-mux --yes
 expect_rc 0
 expect_env_line "COLLIE_MUX=herdr-core"
 expect_no_env "export COLLIE_MUX"
@@ -1308,7 +1390,7 @@ run_case "env names the same mux" ENVFILE="COLLIE_MUX=herdr-core" -- --tailscale
 expect_rc 0
 expect_env_line "COLLIE_MUX=herdr-core"
 expect_not_called "collie restart"
-run_case "env names the other mux, dry run" ENVFILE="COLLIE_MUX=herdr" -- --tailscale --mux herdr-core --dry-run
+run_case "env names the other mux, dry run" ENVFILE="COLLIE_MUX=herdr" -- --tailscale --mux herdr-core --switch-mux --dry-run
 expect_rc 0
 expect_out "from herdr to herdr-core"
 expect_env_line "COLLIE_MUX=herdr"
@@ -1382,7 +1464,7 @@ expect_out "could not start the Rex server"
 expect_not_called "collie start"
 
 # Collie's .env names another program: the line is replaced where it stands, as for the other two, and Collie is restarted.
-run_case "env names herdr-core, rex is picked" REX_INSTALLED=home ENVFILE="COLLIE_MUX=herdr-core" -- --tailscale --mux rex --yes
+run_case "env names herdr-core, rex is picked" REX_INSTALLED=home ENVFILE="COLLIE_MUX=herdr-core" -- --tailscale --mux rex --switch-mux --yes
 expect_rc 0
 expect_env_line "COLLIE_MUX=rex"
 expect_no_env_line "COLLIE_MUX=herdr-core"
@@ -1401,7 +1483,7 @@ run_case "ask: fourth answer does not exist" MUXASK=1 ASK=4 -- --tailscale --yes
 expect_rc 1
 expect_out "is not 1, 2 or 3"
 expect_not_called "collie start"
-run_case "env names the other mux, declined" ENVFILE="COLLIE_MUX=herdr" ASK=n -- --tailscale --mux herdr-core
+run_case "env names the other mux, declined" ENVFILE="COLLIE_MUX=herdr" ASK=n -- --tailscale --mux herdr-core --switch-mux
 expect_rc 6
 expect_env_line "COLLIE_MUX=herdr"
 expect_not_called "collie start"
@@ -1412,6 +1494,180 @@ run_case "collie reports another mux" STUB_MUX_REPORT=herdr -- --tailscale --mux
 expect_rc 3
 expect_out "herdr"
 expect_out "not herdr-core"
+expect_not_called "collie pair"
+
+# ==== a second Collie: Collie's .env names another program than the one picked ===========================================================
+
+# The Collie that is here keeps its program. The picked one gets a second Collie (an instance with its own folder, port and state
+# folder, no front door) that joins the first one's crew, so the phone sees one address with two machines.
+run_case "sibling: the usual road" ENVFILE="COLLIE_MUX=herdr" -- --tailscale --mux herdr-core --yes
+expect_rc 0
+expect_env_line "COLLIE_MUX=herdr"
+expect_no_env_line "COLLIE_MUX=herdr-core"
+expect_file ".config/herdr/plugins/config/herdr.collie-core/.env"
+expect_file_has ".config/herdr/plugins/config/herdr.collie-core/.env" "COLLIE_INSTANCE=core"
+expect_file_has ".config/herdr/plugins/config/herdr.collie-core/.env" "COLLIE_PORT=8788"
+expect_file_has ".config/herdr/plugins/config/herdr.collie-core/.env" "COLLIE_SKIP_SERVE=1"
+expect_file_has ".config/herdr/plugins/config/herdr.collie-core/.env" "COLLIE_MUX=herdr-core"
+expect_file_has ".config/herdr/plugins/config/herdr.collie-core/.env" "COLLIE_STATE_DIR=$sandbox/home/.local/state/collie-core"
+expect_file_lacks ".config/herdr/plugins/config/herdr.collie-core/.env" "COLLIE_PUBLIC_URL"
+expect_mode ".config/herdr/plugins/config/herdr.collie-core/.env" 600
+# the program that was picked runs, and the first Collie is started without a program of its own to force
+expect_called "hc server start"
+expect_called "collie start [mux=none]"
+expect_not_called "collie start [mux=herdr-core]"
+expect_called "collie start --instance collie-core"
+expect_called "collie crew invite --address 127.0.0.1:8787"
+expect_called "collie crew join --instance collie-core --insecure http://127.0.0.1:8787"
+expect_called "--address 127.0.0.1:8788"
+expect_called "join: token ok"
+expect_order "collie start [mux=none]" "collie start --instance collie-core"
+expect_order "collie start --instance collie-core" "collie crew invite"
+expect_order "collie crew invite" "collie crew join"
+expect_order "collie crew join" "collie restart"
+expect_order "collie restart" "collie pair"
+expect_count "collie restart" 1
+expect_out "a second Collie (collie-core)"
+expect_out "two machines"
+expect_out "Terminal program to use"
+expect_out "ABCD2345"
+# the invite is a secret: it is never shown, and the folder that held it is gone
+expect_no_out "sekrettoken"
+expect_file_lacks ".config/herdr/plugins/config/herdr.collie-core/.env" "sekrettoken"
+
+# The plan tells the person what happens, before anything does: nothing is changed in a dry run.
+run_case "sibling: dry run" ENVFILE="COLLIE_MUX=herdr" -- --tailscale --mux herdr-core --dry-run
+expect_rc 0
+expect_out "Make a second Collie for herdr-core, named collie-core"
+expect_out "port 8788"
+expect_out "--switch-mux"
+expect_out "Update the app first"
+# the first Collie keeps driving the program it drives, not the one that gets the second Collie
+expect_out "driving herdr"
+expect_no_out "driving herdr-core"
+expect_env_line "COLLIE_MUX=herdr"
+expect_no_file ".config/herdr/plugins/config/herdr.collie-core"
+expect_not_called "collie start"
+expect_not_called "collie crew"
+
+# --switch-mux is the old way: no second Collie, no crew.
+run_case "sibling: --switch-mux makes none" ENVFILE="COLLIE_MUX=herdr" -- --tailscale --mux herdr-core --switch-mux --yes
+expect_rc 0
+expect_env_line "COLLIE_MUX=herdr-core"
+expect_no_file ".config/herdr/plugins/config/herdr.collie-core"
+expect_not_called "--instance"
+expect_not_called "collie crew"
+expect_no_out "second Collie"
+
+# The same program as the one Collie drives, or no line at all: nothing is added.
+run_case "sibling: same program makes none" ENVFILE="COLLIE_MUX=herdr-core" -- --tailscale --mux herdr-core --yes
+expect_rc 0
+expect_not_called "collie crew"
+expect_no_file ".config/herdr/plugins/config/herdr.collie-core"
+run_case "sibling: no program named in the .env makes none" ENVFILE="COLLIE_PORT=8787" -- --tailscale --mux herdr-core --yes
+expect_rc 0
+expect_not_called "collie crew"
+
+# The person says no at the question: nothing is made.
+run_case "sibling: declined" ENVFILE="COLLIE_MUX=herdr" ASK=n -- --tailscale --mux herdr-core
+expect_rc 6
+expect_no_file ".config/herdr/plugins/config/herdr.collie-core"
+expect_not_called "collie start"
+
+# The names follow the program: herdr is `herdr`, rex is `rex`.
+run_case "sibling: herdr beside herdr-core" ENVFILE="COLLIE_MUX=herdr-core" HERDR_INSTALLED=1 STUB_HERDR_RUNNING=1 -- --tailscale --mux herdr --yes
+expect_rc 0
+expect_file_has ".config/herdr/plugins/config/herdr.collie-herdr/.env" "COLLIE_INSTANCE=herdr"
+expect_file_has ".config/herdr/plugins/config/herdr.collie-herdr/.env" "COLLIE_MUX=herdr"
+expect_called "collie start --instance collie-herdr"
+expect_called "collie crew join --instance collie-herdr"
+run_case "sibling: rex beside herdr-core" ENVFILE="COLLIE_MUX=herdr-core" REX_INSTALLED=home -- --tailscale --mux rex --yes
+expect_rc 0
+expect_file_has ".config/herdr/plugins/config/herdr.collie-rex/.env" "COLLIE_MUX=rex"
+expect_file_lacks ".config/herdr/plugins/config/herdr.collie-rex/.env" "COLLIE_REX_BIN"
+expect_env_line "COLLIE_MUX=herdr-core"
+expect_called "rex server start"
+expect_called "collie start --instance collie-rex"
+# rex outside the places Collie looks into: its path goes into the .env of the second Collie, never into the first one's
+run_case "sibling: rex on PATH" ENVFILE="COLLIE_MUX=herdr-core" REX_INSTALLED=1 -- --tailscale --mux rex --yes
+expect_rc 0
+expect_file_has ".config/herdr/plugins/config/herdr.collie-rex/.env" "COLLIE_REX_BIN=$sandbox/path/rex"
+expect_no_env "COLLIE_REX_BIN"
+expect_out "Add COLLIE_REX_BIN"
+
+# A port that something answers on, or that another Collie names, is skipped.
+run_case "sibling: busy ports are skipped" ENVFILE="COLLIE_MUX=herdr" STUB_BUSY_PORTS=8788 SIBENV=other\|COLLIE_PORT=8789 -- --tailscale --mux herdr-core --yes
+expect_rc 0
+expect_file_has ".config/herdr/plugins/config/herdr.collie-core/.env" "COLLIE_PORT=8790"
+expect_called "--address 127.0.0.1:8790"
+BUSY=$(awk 'BEGIN { for (i = 8788; i <= 8827; i++) printf "%s%s", (i > 8788 ? "," : ""), i }')
+run_case "sibling: no free port" ENVFILE="COLLIE_MUX=herdr" STUB_BUSY_PORTS="$BUSY" -- --tailscale --mux herdr-core --yes
+expect_rc 3
+expect_out "no free port"
+expect_not_called "collie start"
+
+# A second Collie from an earlier run is kept as it is, with its own port, and a member that has joined is not invited again.
+run_case "sibling: earlier run, not joined" ENVFILE="COLLIE_MUX=herdr" SIBENV=core\|"COLLIE_INSTANCE=core
+COLLIE_PORT=8799
+COLLIE_MUX=herdr-core
+COLLIE_X=mine" -- --tailscale --mux herdr-core --yes
+expect_rc 0
+expect_file_has ".config/herdr/plugins/config/herdr.collie-core/.env" "COLLIE_X=mine"
+expect_called "collie start --instance collie-core"
+expect_called "collie crew invite"
+expect_called "--address 127.0.0.1:8799"
+expect_out "was made by an earlier run"
+run_case "sibling: earlier run, joined already" ENVFILE="COLLIE_MUX=herdr" SIB_JOINED=core SIBENV=core\|"COLLIE_INSTANCE=core
+COLLIE_PORT=8799
+COLLIE_MUX=herdr-core" -- --tailscale --mux herdr-core --yes
+expect_rc 0
+expect_called "collie start --instance collie-core"
+expect_not_called "collie crew invite"
+expect_not_called "collie crew join"
+expect_out "in the crew already"
+# a member of a crew listens for the crew only: no plain http health check may be made on its port
+expect_out "listens for the crew only"
+expect_not_called "health http://127.0.0.1:8799"
+expect_called "collie pair"
+# a folder with that name that is for another program, or has no port, is not ours to use
+run_case "sibling: earlier folder for another program" ENVFILE="COLLIE_MUX=herdr" SIBENV=core\|"COLLIE_PORT=8799
+COLLIE_MUX=herdr" -- --tailscale --mux herdr-core --yes
+expect_rc 3
+expect_out "does not say COLLIE_MUX=herdr-core"
+expect_not_called "collie start"
+run_case "sibling: earlier folder without a port" ENVFILE="COLLIE_MUX=herdr" SIBENV=core\|"COLLIE_MUX=herdr-core" -- --tailscale --mux herdr-core --yes
+expect_rc 3
+expect_out "no usable COLLIE_PORT"
+expect_not_called "collie start"
+
+# The first Collie is a member of another crew: it cannot lead this one, and nothing is joined.
+run_case "sibling: the first Collie is a member already" ENVFILE="COLLIE_MUX=herdr" STUB_LEAD_CREW=peer -- --tailscale --mux herdr-core --yes
+expect_rc 3
+expect_out "member of another crew"
+expect_not_called "collie crew invite"
+expect_not_called "collie pair"
+
+# Failures stop the script with a way forward, and none of them shows the invite.
+run_case "sibling: the second Collie does not start" ENVFILE="COLLIE_MUX=herdr" STUB_SIB_START_RC=1 -- --tailscale --mux herdr-core --yes
+expect_rc 4
+expect_out "collie start --instance collie-core"
+expect_not_called "collie crew"
+expect_not_called "collie pair"
+run_case "sibling: the second Collie drives another program" ENVFILE="COLLIE_MUX=herdr" STUB_SIB_MUX_REPORT=herdr -- --tailscale --mux herdr-core --yes
+expect_rc 3
+expect_out "drives herdr, not herdr-core"
+expect_not_called "collie crew"
+run_case "sibling: the invite fails" ENVFILE="COLLIE_MUX=herdr" STUB_INVITE_RC=1 -- --tailscale --mux herdr-core --yes
+expect_rc 4
+expect_out "'collie crew invite' failed"
+expect_out "<hidden>"
+expect_no_out "sekrettoken"
+expect_not_called "collie crew join"
+expect_not_called "collie pair"
+run_case "sibling: the join fails" ENVFILE="COLLIE_MUX=herdr" STUB_JOIN_RC=1 -- --tailscale --mux herdr-core --yes
+expect_rc 4
+expect_out "'collie crew join' failed"
+expect_no_out "sekrettoken"
 expect_not_called "collie pair"
 
 # ==== the reverse proxy route: --proxy --url https://... ====================================================================

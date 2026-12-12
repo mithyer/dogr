@@ -34,12 +34,33 @@ once. Then it:
    [the tailcat route](#the-tailcat-route); for iroh it installs dumbpipe, makes two saved secrets and runs `dumbpipe listen-tcp`
    the same way, see [the iroh route](#the-iroh-route));
 5. checks that Collie answers where your phone will look for it (its Tailscale address, your proxy's address, or this
-   computer's local-network address), and that it drives the program you picked;
+   computer's local-network address), and that it drives the program you picked. When the Collie that is here already drives
+   *another* program, it is not changed: the program you picked gets a **second Collie** of its own in the same crew (see
+   [A second terminal program on the same computer](#a-second-terminal-program-on-the-same-computer));
 6. runs `collie pair` last, so the one-time code still has all of its ten minutes left, and shows it as a QR code.
 
 Which terminal program? `--mux herdr`, `--mux herdr-core` or `--mux rex` decides. Without it the script asks, and marks the one that is
 already installed; with no terminal to ask on it stops and tells you to add `--mux`. The Dogr app shows the same choice next
 to the command, so the command you copy already has it.
+
+### A second terminal program on the same computer
+
+When Collie is installed already and its `.env` says it drives one program (`COLLIE_MUX=herdr`, say) while you pick another
+(`--mux herdr-core`), the script keeps the first and adds the second one beside it, so the phone sees both:
+
+- a second Collie, an *instance* named `collie-core` (`collie-herdr`, `collie-rex`), with its own settings in
+  `~/.config/herdr/plugins/config/herdr.collie-<name>/.env`, its own state folder `~/.local/state/collie-<name>`, its own port on
+  `127.0.0.1` (the next free one above Collie's) and no front door of its own (`COLLIE_SKIP_SERVE=1`: it publishes nothing);
+- the second Collie joins the first one's **crew** (`collie crew invite`, `collie crew join`, over `127.0.0.1`). The first Collie
+  restarts to take it in, and again at the end, so a phone that is connected reconnects for a moment;
+- the phone keeps one address and one pairing. The app lists two machines under it, one per program. If the phone has this computer
+  already, add the same address again in the app and choose the other program under "Terminal program to use": no new code is needed.
+
+The invite token is a secret: it goes through a file only you can read, in the script's own temporary folder, and is never printed.
+Each Collie takes about 100 MB of memory. **The app needs crew support** (an older version of the Dogr app mixes the terminals of both
+programs in one list and cannot write to the second one): update the app before you run the command. `--switch-mux` gives the
+old behaviour instead: the first Collie's `COLLIE_MUX` line is replaced and the old program is no longer shown. Running the command
+again is safe: a second Collie that is there is kept as it is and joined only when it is not in the crew yet.
 
 On your phone: open Dogr, tap `+`, tap **Scan QR code**, and point the camera at the code. The scan only fills in the form;
 you still tap **Pair and add** yourself.
@@ -270,6 +291,7 @@ curl -fsSL https://dogr.dev/setup.sh | sh -s -- --tailscale --yes
 | `--lan` | The phone reaches it over the local network, plain http. |
 | `--host 192.168.1.20` | This computer's address on the local network. Implies `--lan`. Without it the script looks for one (private ranges only, not Tailscale, Docker or virtual machines) and asks when there are several; with no terminal to ask on it stops and lists them. |
 | `--mux herdr`, `--mux herdr-core` or `--mux rex` | The terminal program Collie drives. Without it the script asks (and stops when there is no terminal to ask on). A herdr or herdr-core that is missing is installed after you agree to the plan. Rex is not installed by the script: when it is missing the script finishes Collie's install, says where to get Rex and stops with status 3. |
+| `--switch-mux` | Only with `--mux`, when the Collie that is here drives another program: replace its `COLLIE_MUX` line and restart it (the old program is then no longer shown), instead of adding a second Collie beside it. This is what earlier versions of the script always did. |
 | `--collie 1.28.5-dogr.6` | Which Dogr build of Collie to install (a leading `v` is fine). The Dogr app puts the build it recommends at the end of the command it shows. It replaces the pinned tag (and `DOGR_COLLIE_TAG`) in the plan, in the address of Collie's installer and in the tag the installer is given. It names the build for a computer without Collie and the one an older upstream Collie or an older Dogr build is switched to (the old version stays beside it, and the way back is printed); a Dogr build that is the same or newer is left alone, so this never goes back. Without the option a Dogr build is never touched. Only the exact shape of a Dogr build is accepted (`X.Y.Z-dogr.N`), because the value goes into the address of an installer that is run. Leave it out when you run the script by hand. |
 | `--from iosv0.2` | Read and dropped. Older builds of the app wrote it to say which app asked; it was never used, and their commands keep working. |
 | `--yes`, `-y` | Do not ask before changing anything. Needed when there is no terminal. Does not agree to `http://` addresses; use `--http` for that. |
@@ -315,7 +337,8 @@ Only what Collie's own commands change:
 | A running herdr-core | `hc server start` starts the core in the background. It stays running until you stop it (`hc server stop`). |
 | A running Rex server, only with `--mux rex` | `rex server start` starts the server in the background (nothing happens when it runs already). It lasts until the computer restarts; `rex server install` makes it start at boot, which the script does not do. |
 | One line, only with `--mux rex` and a `rex` that Collie does not find by itself | `COLLIE_REX_BIN=<full path>` in `~/.config/collie/.env`, because Collie looks for `rex` in a few fixed places (`~/.local/bin`, `/usr/local/bin`, `/usr/bin`, `/opt/homebrew/bin`, ...) and never along `PATH`. A line that is there already is left as it is. |
-| One line, only when Collie's `.env` names the other terminal program | `COLLIE_MUX=` in `~/.config/collie/.env` is replaced where it stands, and Collie is restarted. The plan names the change before you agree. |
+| Only with `--switch-mux`, when Collie's `.env` names the other terminal program: one line | `COLLIE_MUX=` in `~/.config/collie/.env` is replaced where it stands, and Collie is restarted. The plan names the change before you agree. |
+| Without `--switch-mux`, when Collie's `.env` names the other terminal program: a second Collie | The settings file `~/.config/herdr/plugins/config/herdr.collie-<core, herdr or rex>/.env` (mode 600; `COLLIE_INSTANCE`, `COLLIE_PORT`, `COLLIE_STATE_DIR`, `COLLIE_SKIP_SERVE=1`, `COLLIE_MUX`, and for a Rex that Collie does not find `COLLIE_REX_BIN`), its state folder `~/.local/state/collie-<name>`, and its own background service. It joins the first Collie's crew, which writes the member into the first Collie's state. The first Collie's `.env` is not touched. An existing folder of that name is kept as it is, and refused when it is for another program or has no port. |
 | Collie's settings and state | `~/.config/collie`, `~/.local/state/collie` |
 | A background service that runs Collie | a launchd agent on macOS, a `systemd --user` unit on Linux |
 | A Tailscale front door | `tailscale serve`: HTTPS on port 443 of your tailnet name, forwarded to `127.0.0.1:8787` (with `--http`: plain HTTP on port 8787 of your tailnet name) |
@@ -379,6 +402,18 @@ If you chose `http://`, also delete the `COLLIE_SERVE_MODE=http` line (and the c
 For `--tailcat`, `--iroh`, `--ssh`, `--proxy` or `--lan`, delete the lines the plan listed (they sit under a `# Added by dogr setup.sh` comment): `COLLIE_SKIP_SERVE`,
 `COLLIE_PUBLIC_HOSTS`, `COLLIE_ALLOWED_ORIGINS` (proxy and local network only), `COLLIE_PUBLIC_URL`, and for `--lan` `COLLIE_HOST` and `COLLIE_ALLOW_NON_LOOPBACK_BIND`.
 Then run `collie restart` (or `collie uninstall` as above).
+
+For a second Collie (see above), take it out of the crew from the first Collie, then remove it. `<name>` is `core`, `herdr` or `rex`:
+
+```sh
+collie crew status                         # the member's name is in the list
+collie crew remove <member name>           # on the first Collie; it restarts itself, so the phone reconnects for a moment
+collie crew leave --instance collie-<name> # on the second one (it may warn that the first Collie refused it: that is expected after the line above)
+collie uninstall --instance collie-<name>
+rm -r ~/.config/herdr/plugins/config/herdr.collie-<name> ~/.local/state/collie-<name>
+```
+
+The phone then shows the second machine as offline; remove it in the app.
 
 To forget a paired phone without removing Collie, run `collie devices list`, then `collie devices revoke <label>`. To stop Collie for now and keep everything, run
 `collie stop`.
@@ -543,7 +578,7 @@ normal path, running twice, `--dry-run`, installing first, switching an upstream
 no Tailscale address, Collie not answering, the Tailscale address not answering from this computer, a failed start, a QR
 code that could not be drawn, a tailnet without HTTPS certificates (agreed, declined, `--http`, an existing `.env`, a setting
 Collie does not pick up), the terminal program (named, asked for, installed, not running, a failing installer or start, an
-`.env` that names the other one, Collie driving the wrong one), the reverse proxy route (addresses that are accepted and refused, the port, asked for or
+`.env` that names the other one (replaced with `--switch-mux`, a second Collie in the crew without it: its settings file and mode, the names for herdr, herdr-core and rex, busy and taken ports, a folder from an earlier run, a first Collie that is a member of another crew, a second Collie that does not start, drives another program, cannot be invited or cannot join, and the invite never shown), Collie driving the wrong one), the reverse proxy route (addresses that are accepted and refused, the port, asked for or
 given, settings added, replaced or already there, a wide bind from an earlier run, the proxy not answering, Collie not reading the settings), the local-network route
 (which addresses are offered, one or several, `--host` and its checks, Linux's `ip`, another port, no address, the risk being named before the question),
 the tailcat route (macOS with Homebrew and Linux with a downloaded release for three processors, a wrong or unlisted checksum, no Homebrew, a key that exists or fails to be made, a region or relay map, the service not starting or printing no address, an old log that must not be trusted, another port, settings already there or older, Collie not reading them; where the system has `plutil` it also checks that the launchd file is a valid property list),
@@ -574,7 +609,9 @@ The site has its own tests (the language rules, the string table and its checks,
 | The iroh mechanics with the real programs: a real dumbpipe 0.40.1 (`listen-tcp --custom-alpn`) in front of a small web server on one Mac, reached by a Swift program through the Dogr app's iroh library (iroh-ffi 1.2.0): connect by endpoint id alone, a request over HTTP keep-alive on one stream, a wrong name refused at the handshake with `peer doesn't support any known protocol`, and the endpoint id derived from the key with `openssl` equal to the one in the ticket | Run on the author's Mac in a throw-away folder; both ends were on one Mac, so it says nothing about mobile data or other countries |
 | `--relay-url`: a dumbpipe built from the pinned commit (`e2181df077ff`) listens with `--relay http://127.0.0.1:3340` in front of a scripted Collie stand-in; the Dogr app (iPhone simulator, relay address in its Add form) pairs, shows the machine online and its spaces; with the relay stopped and the app reopened the machine is offline, and online again after the relay and this computer's endpoint came back | Run on the author's Mac with a throw-away `iroh-relay --dev` (http, local only), a scratch folder and no real Collie or service; both ends were on one Mac |
 | `--mux rex`: that `rex server start` is safe to repeat, and that Collie looks for `rex` only in fixed places and never along `PATH` | Rex 1.0.1's own `rex server start --help` ("If the server is already running, this command succeeds and leaves it as it is") on 2026-12-11, and Collie's source (`bridge/mux/rex/exec.ts`, `rexBinaryCandidates`). The real server was not started. |
-| A whole `--mux rex` run on a real computer with a real Rex server and a real Collie (the tests use stubs; the Collie side was probed on 2026-12-11 with a scratch Rex server, see `collie-fork.md` in herdogr-v2) | Not yet |
+| A whole `--mux rex` run on a computer that has no Collie yet, with a real Rex server and a real Collie (the tests use stubs; the Collie side was probed on 2026-12-11 with a scratch Rex server, see `collie-fork.md` in herdogr-v2) | Not yet |
+| The second Collie beside a Collie that drives another program (`--mux rex` on a computer whose Collie drives herdr-core): the plan; the first run (`.env` of the second Collie written with mode 600 and `COLLIE_REX_BIN`, started, `collie crew invite`, `collie crew join --insecure` over `127.0.0.1`, the first Collie restarted, the pairing code); `collie crew status` on the first Collie lists the member with its program `rex`, and `collie status --json --instance collie-rex` says `"crew":"peer"`; a second run of the same command (the member listens for the crew only, so there is no plain http answer to wait for; nothing is invited again); and the way back (`collie crew remove`, `collie crew leave --instance`, `collie uninstall --instance`, which keeps the `.env` and the state folder, so the two folders are removed by hand) | Real Collie `1.32.2-dogr.31`, real `hc` and real Rex 1.0.1 (API revision 31) in a scratch home folder, on the author's Mac, 2026-12-12 (`--lan --host 127.0.0.1`, `COLLIE_SUPERVISOR=unsupervised` so no launchd job was made, the author's own Collie, herdr-core and Rex left alone). It found two faults that the tests with stubs could not (the second Collie's health check by plain http, and a greedy reading of `"mux"` in the status of a crew), both fixed and now covered by the stub. |
+| The same on a real launchd or systemd, behind a real tailnet address or tunnel, with the Dogr app on a phone (panes of both programs listed, a write into a Rex pane), and with Rex as the first Collie's program and herdr-core as the second | Not yet. With `COLLIE_SUPERVISOR=unsupervised`, `collie start` on a running bridge starts a second one that dies on the busy port and leaves the recorded process number wrong; the script's second Collie step needs the first Collie's `collie start` to be harmless when it runs, as launchd's is. Not seen under launchd. |
 | The real installers of herdr and herdr-core, and a real `herdr status server` text when it is not running | Not yet (the tests use stubs; the "not running" wording was read from a real Herdr) |
 | The progress line, drawn by the real `curl` against the real Collie release on GitHub (`2.0 / 47.1 MB  (4%)  0.3 MB/s`, then curl's own timeout message and exit code 28 passed through, no leftover files) | Run on the author's Mac with `DOGR_PROGRESS=always` and an 8-second limit. Not yet seen in a real terminal window with Collie's own installer. |
 | The Dogr build installs: Collie's own installer, pinned to the real release `v1.32.2-dogr.31` of `mithyer/collie`, into an empty home folder; `collie version` says `1.32.2-dogr.31+...`, `collie doctor` names `github.com/mithyer/collie` as the update source, and `collie update --check` finds nothing newer | Run on the author's Mac, 2026-11-14 (`1.28.1-dogr.1`), 2026-11-15 (`1.28.1-dogr.3`), 2026-11-17 (`1.28.5-dogr.3`), 2026-11-19 (`1.28.5-dogr.6`), 2026-11-20 (`1.28.5-dogr.7`), 2026-11-21 (`1.29.1-dogr.11`, the release check into an empty home folder) and 2026-11-22 (`1.29.1-dogr.13`, the same check) and 2026-11-23 (`1.29.1-dogr.16` and `1.29.1-dogr.17`, the same check) and 2026-11-24 (`1.29.1-dogr.19`, `1.29.1-dogr.20`, `1.30.0-dogr.21`, `1.30.0-dogr.22` and `1.30.0-dogr.23`, the same check) and 2026-11-25 (`1.30.0-dogr.24` and `1.30.1-dogr.30`, the same check) and 2026-12-12 (`1.32.2-dogr.31`, the release check into an empty home folder: install, `collie version`, `collie doctor` naming the update source) |

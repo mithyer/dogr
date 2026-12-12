@@ -14,10 +14,14 @@
 #      (--iroh) it is the same idea with dumbpipe: a saved secret key and a secret name, and `dumbpipe listen-tcp` as the service;
 #      through SSH (--ssh) nothing is installed: Collie answers on 127.0.0.1 only and the phone logs in to this computer's SSH server
 #      and forwards its connection to it (with --ssh-key the script adds one restricted line to ~/.ssh/authorized_keys);
-#   4. check that Collie answers where the phone will look for it, and drives the program you picked;
+#   4. check that Collie answers where the phone will look for it, and drives the program you picked. When the Collie that is
+#      already here drives ANOTHER program (its .env says so), that one is kept and the program you picked gets a second Collie of
+#      its own (an instance, with its settings in ~/.config/herdr/plugins/config/herdr.collie-<name>/ and no front door: it answers on
+#      127.0.0.1 only). It joins the first Collie's crew, so the phone sees one address with two machines. --switch-mux replaces
+#      the old program instead, as earlier versions of this script always did;
 #   5. `collie pair`, last of all, so the one-time code has all of its ten minutes left.
-# Lines of Collie's own .env may change, each only in the way the plan says before you agree: COLLIE_MUX, when it names the
-# other terminal program than the one you picked; on a tailnet without HTTPS certificates (Headscale, for one)
+# Lines of Collie's own .env may change, each only in the way the plan says before you agree: COLLIE_MUX, only with --switch-mux, when it
+# names the other terminal program than the one you picked (without it a second Collie is made instead, see step 4); on a tailnet without HTTPS certificates (Headscale, for one)
 # COLLIE_SERVE_MODE=http (with your agreement or --http); and for --proxy and --lan the settings that route needs
 # (COLLIE_SKIP_SERVE, COLLIE_PUBLIC_URL and friends). A line that is there is replaced where it stands, a missing one is added.
 # Before Collie starts, `collie push-keys` adds the two lines that switch Collie's push on (COLLIE_VAPID_PUBLIC and COLLIE_VAPID_PRIVATE),
@@ -146,9 +150,28 @@ main() {
     REX_GET_URL=https://www.superlogical.com/rex/docs/installation
     # the command that runs herdr-core: hc, or herdr-core when only that name exists
     HC=hc
-    # what Collie's .env says COLLIE_MUX is, and 1 when that has to change to the program picked here
+    # what Collie's .env says COLLIE_MUX is, and 1 when that has to change to the program picked here (only with --switch-mux)
     ENV_MUX=
     ENV_CHANGED=0
+    # 1 with --switch-mux: a Collie that drives another program is changed to the picked one, as before (the default is a second Collie)
+    SWITCH_MUX=0
+    # 1 when the Collie that is here drives another program than the one picked, so the picked one gets a second Collie in the same crew
+    SIBLING=0
+    # the program the first Collie drives (its COLLIE_MUX), the second Collie's short name (core, herdr or rex), its full name as the
+    # commands take it (collie-<name>), its settings folder, its .env, its state folder and its port
+    LEAD_MUX=
+    # the program the first Collie drives: the one picked, or LEAD_MUX when the picked one gets a second Collie
+    FIRST_MUX=
+    SIB_NAME=
+    SIB_FULL=
+    SIB_DIR=
+    SIB_ENV=
+    SIB_STATE=
+    SIB_PORT=
+    # where Herdr's plugin settings folders are: a Collie instance after the first keeps its .env in herdr.collie-<name> there
+    PLUGIN_ROOT=$HOME/.config/herdr/plugins/config
+    # the .env that holds the settings of the program picked (COLLIE_MUX, COLLIE_REX_BIN): the first Collie's, or the second one's
+    MUX_ENV_FILE=
     # the numbered lines of the plan
     PLAN_N=0
     ASSUME_YES=0
@@ -331,7 +354,7 @@ WRAPPER
         cat <<'EOF'
 Usage: setup.sh [--tailscale | --tailcat [--derpmap-url URL] [--region NAME] | --iroh [--relay-url URL] | --ssh [--ssh-port N] [--ssh-key KEY]
                 | --proxy --url URL | --lan [--host ADDRESS]]
-                [--mux herdr|herdr-core|rex] [--http] [--no-push] [--collie VERSION] [--yes] [--dry-run] [--help]
+                [--mux herdr|herdr-core|rex [--switch-mux]] [--http] [--no-push] [--collie VERSION] [--yes] [--dry-run] [--help]
 
 Puts Collie on this computer, sets it up for the way your phone reaches it, and shows a QR code that pairs your phone.
 Without --tailscale, --tailcat, --iroh, --ssh, --proxy or --lan the script asks which way you use.
@@ -372,8 +395,11 @@ Without --tailscale, --tailcat, --iroh, --ssh, --proxy or --lan the script asks 
                 (Superlogical's terminal server; Collie's support for it is an experiment). A missing herdr or herdr-core is
                 installed with its own installer; Rex is not installed by this script (get it from its own site first), the
                 script starts its server with 'rex server start'. Without this option the script asks which one, and
-                stops when there is no terminal to ask on. If Collie's .env names another one, the plan says so and
-                that line is replaced.
+                stops when there is no terminal to ask on. If the Collie that is here already drives another one, that Collie
+                is kept and the program you pick gets a second Collie of its own, in the same crew (see --switch-mux).
+  --switch-mux  When the Collie that is here drives another terminal program than the one you pick, change its COLLIE_MUX line
+                to the one you picked and restart it (the old program is then no longer shown), instead of adding a second
+                Collie beside it. This is what earlier versions of this script always did.
   --http        If your tailnet has no HTTPS certificates (Headscale, for one), publish Collie over plain http inside the
                 tailnet instead. Tailscale still encrypts the traffic between your devices. This adds the line
                 COLLIE_SERVE_MODE=http to Collie's .env. Without this option the script asks first, and with --yes
@@ -455,8 +481,13 @@ EOF
     }
 
     # json_string JSON KEY: the text value of a flat key in one line of JSON, or nothing (also for null).
+    # It takes the FIRST match: the keys of the program come before the "census" of a crew, whose members have a "mux" and a "version" of their own
+    # (the greedy match read the lead's program as the second Collie's, found by running the real Collie twice). The match is cut out by
+    # putting a line break before and after the value (a plain `s` without `g` changes only the first one), then the middle line is printed.
     json_string() {
-        printf '%s' "$1" | sed -n 's/.*"'"$2"'":"\([^"]*\)".*/\1/p'
+        printf '%s' "$1" | sed 's/"'"$2"'":"\([^"]*\)"/\
+\1\
+/' | sed -n 2p
     }
 
     # find_collie: put Collie on PATH when it is installed but its folder is not on PATH yet. Returns 1 when not installed.
@@ -560,11 +591,12 @@ EOF
         esac
     }
 
-    # env_get KEY: the value of the last KEY line in Collie's .env (an optional leading "export", quotes and a trailing
-    # comment are dropped), or nothing
+    # env_get KEY [FILE]: the value of the last KEY line in Collie's .env, or in FILE when one is given (an optional leading "export",
+    # quotes and a trailing comment are dropped), or nothing
     env_get() {
-        [ -f "$ENV_FILE" ] || return 0
-        sed -n 's/^[[:space:]]*\(export[[:space:]][[:space:]]*\)\{0,1\}'"$1"'=//p' "$ENV_FILE" | tail -n 1 |
+        eg_file=${2:-$ENV_FILE}
+        [ -f "$eg_file" ] || return 0
+        sed -n 's/^[[:space:]]*\(export[[:space:]][[:space:]]*\)\{0,1\}'"$1"'=//p' "$eg_file" | tail -n 1 |
             sed 's/[[:space:]]*#.*$//; s/[[:space:]]*$//; s/^"\(.*\)"$/\1/; s/^'"'"'\(.*\)'"'"'$/\1/'
     }
 
@@ -1519,6 +1551,127 @@ EOF
         SWITCHED=1
     }
 
+    # ---- a second Collie, for a second terminal program ------------------------------------------------------------
+
+    # port_free PORT: true when nothing listens on 127.0.0.1:PORT. curl exits with 7 when the connection is refused; any other result
+    # (an answer, a timeout, a reset) means that something is there.
+    port_free() {
+        curl -s --max-time 2 -o /dev/null "http://127.0.0.1:$1/" </dev/null 2>/dev/null
+        [ "$?" = 7 ]
+    }
+
+    # pick_sibling_port: choose the port of the second Collie and put it in SIB_PORT. It looks from the port above the first Collie's
+    # for one that nothing answers on and that no .env of Collie names (an instance that is stopped now still owns its port).
+    # Returns 1 when none of the next forty is free.
+    pick_sibling_port() {
+        sp=$((PORT + 1))
+        sp_last=$((PORT + 40))
+        while [ "$sp" -le "$sp_last" ]; do
+            if port_free "$sp" && ! grep -Eqs "^[[:space:]]*(export[[:space:]]+)?COLLIE_PORT=$sp([^0-9]|\$)" "$ENV_FILE" "$PLUGIN_ROOT"/herdr.collie*/.env; then
+                SIB_PORT=$sp
+                return 0
+            fi
+            sp=$((sp + 1))
+        done
+        return 1
+    }
+
+    # redacted: print what comes in on standard input, indented, with every long key-like word cut out. The output of the crew
+    # commands goes through it, because it is the only place a token could show up.
+    redacted() {
+        sed 's|[A-Za-z0-9_.+/=-]\{40,\}|<hidden>|g; s/^/  /'
+    }
+
+    # setup_sibling: make, start and join the second Collie ($SIB_FULL, driving $MUX) to the crew of the first one, which answers at
+    # $local_url and whose `collie status --json` said $status. The second Collie has no front door of its own (COLLIE_SKIP_SERVE=1):
+    # the first one's address serves it, and the lead reaches it on 127.0.0.1. It is safe to run again: what is there is kept, and
+    # the invite and the join are skipped when the second Collie is in the crew already.
+    # TEST:tests/run.sh["sibling: ..."]
+    setup_sibling() {
+        say ""
+        say "==> Adding $MUX beside $LEAD_MUX: a second Collie ($SIB_FULL) in the same crew"
+        if [ "$(json_string "$status" crew)" = peer ]; then
+            say "This Collie is a member of another crew, so it cannot lead one for the second terminal program."
+            say "Run this command on the computer that leads the crew, or leave the crew first ('collie crew leave')."
+            exit 3
+        fi
+        if [ -f "$SIB_ENV" ]; then
+            say "  $SIB_ENV is there already; it is left as it is."
+        else
+            mkdir -p "$SIB_DIR" || die 3 "could not make $SIB_DIR"
+            # The file is private to the user, like the first Collie's. Collie makes the state folder itself.
+            (
+                umask 077
+                {
+                    printf '# Made by dogr setup.sh: a second Collie, for %s, in the crew of the first one on this computer.\n' "$MUX"
+                    printf 'COLLIE_INSTANCE=%s\n' "$SIB_NAME"
+                    printf 'COLLIE_PORT=%s\n' "$SIB_PORT"
+                    printf 'COLLIE_STATE_DIR=%s\n' "$SIB_STATE"
+                    # the first Collie's address serves this one too, so it publishes nothing of its own
+                    printf 'COLLIE_SKIP_SERVE=1\n'
+                    printf 'COLLIE_MUX=%s\n' "$MUX"
+                    if [ "$REX_ENV" = 1 ]; then printf 'COLLIE_REX_BIN=%s\n' "$REX"; fi
+                } >"$SIB_ENV"
+            ) || die 3 "could not write $SIB_ENV"
+            say "  $SIB_ENV: written (port $SIB_PORT, private to you)"
+        fi
+        { collie start --instance "$SIB_FULL" </dev/null 2>&1; echo $? >"$rcfile"; } | tee "$WORK/sibling.log"
+        [ "$(cat "$rcfile" 2>/dev/null || echo 1)" = 0 ] \
+            || die 4 "'collie start --instance $SIB_FULL' failed. Its output is above; 'collie logs --instance $SIB_FULL' has more."
+        sib_url=http://127.0.0.1:$SIB_PORT
+        sib_status=$(collie status --json --instance "$SIB_FULL" 2>/dev/null </dev/null | head -n 1)
+        if [ "$(json_string "$sib_status" crew)" = peer ]; then
+            # A member of a crew listens for the crew only (mutual TLS on that port), so it has no plain http answer to wait for:
+            # found by the live check when this script ran again on a computer whose second Collie had joined already.
+            case $sib_status in
+                *'"running":true'*) say "  $SIB_FULL runs (a member of the crew listens for the crew only, so there is no http answer to check)" ;;
+                *) die 4 "the second Collie is not running. Run 'collie logs --instance $SIB_FULL' to see why." ;;
+            esac
+        else
+            retry health_ok "$sib_url" || die 4 "the second Collie does not answer at $sib_url. Run 'collie logs --instance $SIB_FULL' to see why."
+            say "  $SIB_FULL answers at $sib_url"
+            sib_status=$(collie status --json --instance "$SIB_FULL" 2>/dev/null </dev/null | head -n 1)
+        fi
+        sib_got=$(json_string "$sib_status" mux)
+        if [ -n "$sib_got" ] && [ "$sib_got" != "$MUX" ]; then
+            say ""
+            say "$SIB_FULL drives $sib_got, not $MUX. A setting of COLLIE_MUX=$sib_got sits somewhere this script cannot see (a shell"
+            say "profile or a service file), or $SIB_ENV was made for another program. Fix that, run 'collie restart --instance $SIB_FULL',"
+            say "then run this command again."
+            exit 3
+        fi
+        if [ "$(json_string "$sib_status" crew)" = peer ]; then
+            say "  $SIB_FULL is in the crew already."
+            return 0
+        fi
+        # The invite carries a token: it goes into a file that only this user can read, in the folder this script removes at the end,
+        # and never to the screen. 'invite' restarts the first Collie to take the new member in, and waits until it answers again.
+        invite=$WORK/invite
+        (
+            umask 077
+            collie crew invite --address "${local_url#http://}" </dev/null >"$invite" 2>"$WORK/invite.err"
+        ) || {
+            redacted <"$WORK/invite.err"
+            die 4 "'collie crew invite' failed, so the second Collie did not join. Its output is above. Run this command again after fixing that."
+        }
+        retry health_ok "$local_url" || die 4 "Collie does not answer at $local_url after it made the invite. Run 'collie logs' to see why."
+        if out=$(collie crew join --instance "$SIB_FULL" --insecure "$local_url" "@$invite" --address "127.0.0.1:$SIB_PORT" </dev/null 2>&1); then
+            say "  $SIB_FULL joined the crew of the first Collie"
+        else
+            printf '%s\n' "$out" | redacted
+            rm -f "$invite"
+            die 4 "'collie crew join' failed. Its output is above. Run this command again: it makes a new invite."
+        fi
+        rm -f "$invite"
+        # The first Collie reads its list of members when it starts, so it starts once more to link to the new one.
+        say ""
+        say "==> Restarting Collie so the first one links to the second"
+        log=$WORK/sibling.log
+        run_collie restart
+        retry health_ok "$local_url" || die 4 "Collie does not answer at $local_url after the restart. Run 'collie logs' to see why."
+        say "  on this computer: $local_url answers"
+    }
+
     # ---- steps ----------------------------------------------------------------------------------------------------
 
     # Read the command line.
@@ -1630,6 +1783,7 @@ EOF
                 shift
                 ;;
             --mux=*) MUX=${1#--mux=} ;;
+            --switch-mux) SWITCH_MUX=1 ;;
             --collie)
                 if [ $# -lt 2 ]; then
                     usage >&2
@@ -1751,12 +1905,45 @@ EOF
             ;;
     esac
     ENV_MUX=$(env_mux)
+    MUX_ENV_FILE=$ENV_FILE
+    FIRST_MUX=$MUX
     if [ -n "$ENV_MUX" ] && [ "$ENV_MUX" != "$MUX" ]; then ENV_CHANGED=1; fi
+    # The Collie that is here drives another program. Its COLLIE_MUX is not changed (that would take the old program away from the
+    # phone): the picked program gets a second Collie of its own, in the same crew, unless --switch-mux asks for the old way.
+    if [ "$ENV_CHANGED" = 1 ] && [ "$SWITCH_MUX" != 1 ]; then
+        SIBLING=1
+        ENV_CHANGED=0
+        LEAD_MUX=$ENV_MUX
+        FIRST_MUX=$LEAD_MUX
+        case $MUX in
+            herdr-core) SIB_NAME=core ;;
+            *) SIB_NAME=$MUX ;;
+        esac
+        SIB_FULL=collie-$SIB_NAME
+        SIB_DIR=$PLUGIN_ROOT/herdr.$SIB_FULL
+        SIB_ENV=$SIB_DIR/.env
+        SIB_STATE=$HOME/.local/state/$SIB_FULL
+        MUX_ENV_FILE=$SIB_ENV
+        if [ -f "$SIB_ENV" ]; then
+            # A second Collie from an earlier run: its settings are kept, but they have to be for this program and have a port.
+            if [ "$(env_get COLLIE_MUX "$SIB_ENV")" != "$MUX" ]; then
+                die 3 "$SIB_ENV is there but does not say COLLIE_MUX=$MUX, so it is not the second Collie this script would make. Fix or remove that folder ($SIB_DIR), then run this command again."
+            fi
+            SIB_PORT=$(env_get COLLIE_PORT "$SIB_ENV")
+            case $SIB_PORT in
+                '' | *[!0-9]*) die 3 "$SIB_ENV has no usable COLLIE_PORT line. Fix it, then run this command again." ;;
+            esac
+        else
+            pick_sibling_port || die 3 "no free port found for the second Collie (looked from $((PORT + 1)) to $((PORT + 40)) on 127.0.0.1)."
+        fi
+    fi
     # Collie looks for rex in a few fixed places only (a background service has no PATH of its own), so a Rex that lives anywhere else
     # is named in the .env, unless the person did that already.
     # env_set only takes values made of safe characters (it puts them into a sed command), so any other path is left to the person (REX_ENV=2).
+    # (A second Collie that exists already keeps its settings as they are, so nothing is added to it here.)
     REX_ENV=0
-    if [ "$MUX" = rex ] && [ "$have_rex" = 1 ] && ! rex_in_known_place "$REX" && [ -z "$(env_get COLLIE_REX_BIN)" ]; then
+    if [ "$MUX" = rex ] && [ "$have_rex" = 1 ] && ! rex_in_known_place "$REX" && [ -z "$(env_get COLLIE_REX_BIN "$MUX_ENV_FILE")" ] \
+        && { [ "$SIBLING" != 1 ] || [ ! -f "$SIB_ENV" ]; }; then
         case $REX in
             *[!A-Za-z0-9/._+-]*) REX_ENV=2 ;;
             *) REX_ENV=1 ;;
@@ -1816,10 +2003,20 @@ EOF
     if [ "$ENV_CHANGED" = 1 ]; then
         plan "Change COLLIE_MUX in $ENV_FILE from $ENV_MUX to $MUX (Collie reads that file before your environment), then restart Collie."
     fi
+    if [ "$SIBLING" = 1 ]; then
+        plan "Leave the Collie that is here driving $LEAD_MUX as it is ($ENV_FILE is not changed for the terminal program; --switch-mux would replace $LEAD_MUX with $MUX instead)."
+        if [ -f "$SIB_ENV" ]; then
+            plan "The second Collie for $MUX ($SIB_FULL) was made by an earlier run: $SIB_ENV is left as it is (port $SIB_PORT). It is started, and joined to the crew if it is not in it yet."
+        else
+            plan "Make a second Collie for $MUX, named $SIB_FULL: its own settings file $SIB_ENV (port $SIB_PORT, private to you) and its own state folder $SIB_STATE. It publishes nothing; the address of the first Collie serves it, and Collie links the two on 127.0.0.1."
+        fi
+        plan "Join the second Collie to the crew of the first one ('collie crew invite' and 'collie crew join'). The first Collie restarts twice, so the phone reconnects for a moment. Each Collie takes about 100 MB of memory."
+        plan "The phone then sees one address with two machines, $LEAD_MUX and $MUX. That needs a Dogr app with crew support: older versions of the app mix the terminals of both programs in one list. Update the app first."
+    fi
     if [ "$REX_ENV" = 1 ]; then
-        plan "Add COLLIE_REX_BIN=$REX to $ENV_FILE: Collie looks for rex only in a few fixed places, not along PATH."
+        plan "Add COLLIE_REX_BIN=$REX to $MUX_ENV_FILE: Collie looks for rex only in a few fixed places, not along PATH."
     elif [ "$REX_ENV" = 2 ]; then
-        plan "Leave COLLIE_REX_BIN alone: your rex is at $REX, which Collie will not find by itself, and its path has characters this script does not write. Put COLLIE_REX_BIN=<that path> into $ENV_FILE yourself."
+        plan "Leave COLLIE_REX_BIN alone: your rex is at $REX, which Collie will not find by itself, and its path has characters this script does not write. Put COLLIE_REX_BIN=<that path> into $MUX_ENV_FILE yourself."
     fi
     if [ "$ROUTE" = tailcat ]; then plan_tailcat; fi
     if [ "$ROUTE" = iroh ]; then plan_iroh; fi
@@ -1837,26 +2034,26 @@ EOF
     fi
     case $ROUTE in
         tailscale)
-            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $MUX."
+            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $FIRST_MUX."
             plan "Publish it on your tailnet with 'tailscale serve' (HTTPS, port 443 -> 127.0.0.1:8787)."
             ;;
         tailcat)
             plan "Also set COLLIE_PUBLIC_URL to $TC_BASE/<your tailcat address> once the service has printed the address (that is what the QR code carries)."
-            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $MUX. It answers on 127.0.0.1 only; the tunnel carries the phone to it."
+            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $FIRST_MUX. It answers on 127.0.0.1 only; the tunnel carries the phone to it."
             ;;
         iroh)
             plan "Also set COLLIE_PUBLIC_URL to $IR_BASE/<your iroh address> once the service runs (that is what the QR code carries)."
-            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $MUX. It answers on 127.0.0.1 only; the tunnel carries the phone to it."
+            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $FIRST_MUX. It answers on 127.0.0.1 only; the tunnel carries the phone to it."
             ;;
         ssh)
-            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $MUX. It answers on 127.0.0.1 only; the SSH login carries the phone to it."
+            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $FIRST_MUX. It answers on 127.0.0.1 only; the SSH login carries the phone to it."
             ;;
         proxy)
-            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $MUX. It answers on 127.0.0.1 only; your reverse proxy is what the phone reaches."
+            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $FIRST_MUX. It answers on 127.0.0.1 only; your reverse proxy is what the phone reaches."
             plan "Check that Collie answers here and at $PUBLIC_URL, and show an example of the proxy setup. The proxy, its certificate and who may reach it are yours to set up."
             ;;
         lan)
-            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $MUX, answering on $PUBLIC_HOST."
+            plan "Start Collie in the background (launchd on macOS, systemd --user on Linux), driving $FIRST_MUX, answering on $PUBLIC_HOST."
             plan "Check that Collie answers at $PUBLIC_URL."
             ;;
     esac
@@ -1987,11 +2184,13 @@ EOF
             die 4 "could not start the Rex server ('rex server start' failed). Its output is above."
         }
         say "  the Rex server runs (until the computer restarts; 'rex server install' makes it start at boot)"
-        if [ "$REX_ENV" = 1 ]; then
+        if [ "$REX_ENV" = 1 ] && [ "$SIBLING" != 1 ]; then
             env_set COLLIE_REX_BIN "$REX" || die 3 "could not change $ENV_FILE"
             say "  $ENV_FILE: COLLIE_REX_BIN set to $REX"
+        elif [ "$REX_ENV" = 1 ]; then
+            say "  COLLIE_REX_BIN=$REX goes into $SIB_ENV when the second Collie is made"
         elif [ "$REX_ENV" = 2 ]; then
-            warn "Collie will not find rex at $REX by itself. Put COLLIE_REX_BIN=$REX into $ENV_FILE and run 'collie restart'."
+            warn "Collie will not find rex at $REX by itself. Put COLLIE_REX_BIN=$REX into $MUX_ENV_FILE and run 'collie restart'."
         fi
     elif [ "$MUX" = herdr-core ]; then
         # Starting twice is fine: the command reports the core that already runs.
@@ -2023,8 +2222,12 @@ EOF
         env_set COLLIE_MUX "$MUX" || die 3 "could not change $ENV_FILE"
         say "  $ENV_FILE: COLLIE_MUX changed from $ENV_MUX to $MUX"
     fi
-    COLLIE_MUX=$MUX
-    export COLLIE_MUX
+    # (With a second Collie the first one keeps the program its .env names, and the second one has its own .env, which Collie reads
+    # before the environment: so nothing is exported here.)
+    if [ "$SIBLING" != 1 ]; then
+        COLLIE_MUX=$MUX
+        export COLLIE_MUX
+    fi
     if [ "$ROUTE" = tailcat ]; then setup_tailcat; fi
     if [ "$ROUTE" = iroh ]; then setup_iroh; fi
     if [ "$ROUTE" = ssh ]; then setup_ssh; fi
@@ -2094,9 +2297,11 @@ EOF
     : "${local_url:=http://127.0.0.1:8787}"
     retry health_ok "$local_url" || die 4 "Collie does not answer at $local_url. Run 'collie logs' to see why."
     say "  on this computer: $local_url answers"
-    if [ -n "$got_mux" ] && [ "$got_mux" != "$MUX" ]; then
+    # the program the first Collie should drive: the picked one, or the one it drove before when the picked one gets a second Collie
+    want_mux=$FIRST_MUX
+    if [ -n "$got_mux" ] && [ "$got_mux" != "$want_mux" ]; then
         say ""
-        say "Collie is driving $got_mux, not $MUX. A setting of COLLIE_MUX=$got_mux sits somewhere this script cannot see (a shell"
+        say "Collie is driving $got_mux, not $want_mux. A setting of COLLIE_MUX=$got_mux sits somewhere this script cannot see (a shell"
         say "profile or a service file). Remove it, run 'collie restart', then run this command again."
         exit 3
     fi
@@ -2174,6 +2379,12 @@ EOF
             ;;
     esac
 
+    # Step 4b: the picked program gets its own Collie, in the crew of the first one. This comes after every check of the first Collie,
+    # so a problem with the address or the route is found before anything is added, and before the pairing code is made.
+    if [ "$SIBLING" = 1 ]; then
+        setup_sibling
+    fi
+
     # Step 5: the pairing code comes last, so its ten minutes start when the phone is ready to use it.
     say ""
     say "==> Pairing your phone"
@@ -2187,6 +2398,13 @@ EOF
     say "On your phone: open Dogr, tap +, then 'Scan QR code' and point the camera at the code above."
     say "No camera? Paste the link above into the Address field, or type the address and the code."
     say "The code works once and for ${minutes:-a few} minutes. For a new one, run: collie pair"
+    if [ "$SIBLING" = 1 ]; then
+        say ""
+        say "This address now has two machines, $LEAD_MUX and $MUX: the app lists both under it. If your phone has this computer already,"
+        say "add the same address once more and choose '$MUX' under 'Terminal program to use'; no new code is needed for it."
+        say "To take the second one away again: 'collie crew remove' on this computer (the member's name is in 'collie crew status'),"
+        say "then 'collie uninstall --instance $SIB_FULL', and remove $SIB_DIR and $SIB_STATE."
+    fi
     if [ "$SWITCHED" = 1 ]; then
         say "The address starts with http://. Tailscale encrypts the traffic between your devices; the address is just not HTTPS."
     fi
