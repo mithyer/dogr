@@ -67,10 +67,10 @@
   also reads one small public file from dogr.dev (<code>/ios/update-rules-1.json</code>), at most once a day, to learn how strongly to
   suggest the update. Reading that file sends no account, no device identifier and no version number from the phone; the app compares
   versions on the phone itself. Like any website, dogr.dev can see the address a request comes from while it answers it.</p>
-  <p>On <strong>macOS</strong>, Dogr Desktop reads a small public JSON file from GitHub (<code>raw.githubusercontent.com/mithyer/dogr-desktop</code>)
-  to check for newer releases and, when you choose to update, downloads and verifies the signed package from GitHub Releases
-  (<code>github.com/mithyer/dogr-desktop</code>). Those requests carry no account, computer name, or device identifier. Windows and Linux
-  builds do not currently include an automatic self-updater.</p>
+  <p>On <strong>macOS and Windows</strong>, Dogr Desktop reads a small public JSON file from GitHub (<code>raw.githubusercontent.com/mithyer/dogr-desktop</code>)
+  to check for newer releases; on macOS, when you choose to update, it downloads and verifies the signed package from GitHub Releases
+  (<code>github.com/mithyer/dogr-desktop</code>), while Windows opens the package download link or release page in your browser instead of updating in place.
+  Those requests carry no account, computer name, or device identifier. Linux builds do not currently check for updates.</p>
   <p>On <strong>Windows</strong>, if the required Microsoft Visual C++ Redistributable (x64) is missing or older than expected when you run
   the Dogr Desktop installer, the installer downloads <code>vc_redist.x64.exe</code> directly from Microsoft (<code>aka.ms</code>),
   checks its Microsoft Authenticode signature, and runs it silently. Inside Dogr Desktop, optional helpers such as <code>herdr-core</code>
