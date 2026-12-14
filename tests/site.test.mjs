@@ -747,6 +747,7 @@ describe("the real site", () => {
       assert.ok(page.includes('<link rel="stylesheet" href="/style.css">'), `${name}: the style`);
     }
     assert.ok(readFileSync(join(out, "privacy", "index.html"), "utf8").includes('href="/support/"'));
+    assert.ok(readFileSync(join(out, "privacy", "index.html"), "utf8").includes("Dogr Desktop"));
     assert.ok(readFileSync(join(out, "support", "index.html"), "utf8").includes('href="/privacy/"'));
     for (const { code } of LANGUAGES) {
       const page = readFileSync(join(out, code, "index.html"), "utf8");
@@ -1082,17 +1083,32 @@ describe("worker: /get/mac", () => {
     assert.equal((await worker.fetch(desktopRequest("/get/linux", "POST"), {})).status, 405);
   });
 
-  test("Windows is sent to the ZIP its download file names", async () => {
+  test("Windows prefers the installer when published and falls back to the ZIP for older feeds", async () => {
     const zip = "Dogr-0.2.1-0123456789ab-windows-x86_64.zip";
-    const asked = upstream(
+    const askedLegacy = upstream(
       () => new Response(JSON.stringify({ schema: 1, target: "windows-x86_64", tag: "v0.2.1-windows-x86_64", zip: { name: zip } })),
+    );
+    const legacy = await worker.fetch(desktopRequest("/get/windows"), {});
+    assert.equal(legacy.status, 302);
+    assert.equal(legacy.headers.get("location"), `https://github.com/mithyer/dogr-desktop/releases/download/v0.2.1-windows-x86_64/${zip}`);
+    assert.match(legacy.headers.get("cache-control"), /no-store/);
+    assert.deepEqual(askedLegacy, [desktopFileUrl("windows-x86_64")]);
+
+    const installer = "Dogr-0.3.5-0123456789ab-windows-x86_64-setup.exe";
+    const zipNext = "Dogr-0.3.5-0123456789ab-windows-x86_64.zip";
+    upstream(
+      () => new Response(JSON.stringify({ schema: 1, target: "windows-x86_64", tag: "v0.3.5", installer: { name: installer }, zip: { name: zipNext } })),
     );
     const answer = await worker.fetch(desktopRequest("/get/windows"), {});
     assert.equal(answer.status, 302);
-    assert.equal(answer.headers.get("location"), `https://github.com/mithyer/dogr-desktop/releases/download/v0.2.1-windows-x86_64/${zip}`);
+    assert.equal(answer.headers.get("location"), `https://github.com/mithyer/dogr-desktop/releases/download/v0.3.5/${installer}`);
     assert.match(answer.headers.get("cache-control"), /no-store/);
-    assert.deepEqual(asked, [desktopFileUrl("windows-x86_64")]);
-    // A Mac file does not serve Windows, and a disk image is never offered to it.
+
+    // A malformed installer entry is refused rather than silently downgraded to the ZIP; a Mac file does not serve Windows.
+    upstream(
+      () => new Response(JSON.stringify({ schema: 1, target: "windows-x86_64", tag: "v0.3.5", installer: { name: "bad.exe" }, zip: { name: zipNext } })),
+    );
+    assert.equal((await worker.fetch(desktopRequest("/get/windows"), {})).headers.get("location"), DESKTOP_RELEASES_URL);
     upstream(() => new Response(feed("macos-arm64")));
     assert.equal((await worker.fetch(desktopRequest("/get/windows"), {})).headers.get("location"), DESKTOP_RELEASES_URL);
   });
@@ -1203,7 +1219,7 @@ describe("desktop-download: reading a small file", () => {
     }
   });
 
-  test("a Windows file names a ZIP, never a disk image, and the same rules apply", () => {
+  test("a Windows file prefers a setup installer, falls back to a ZIP when absent, and validates both strictly", () => {
     const windows = (over = {}, zip = {}) =>
       JSON.stringify({
         schema: 1,
@@ -1217,6 +1233,33 @@ describe("desktop-download: reading a small file", () => {
       readWindows(windows()),
       "https://github.com/mithyer/dogr-desktop/releases/download/v0.2.1-windows-x86_64/Dogr-0.2.1-0123456789ab-windows-x86_64.zip",
     );
+    assert.equal(
+      readWindows(
+        windows({
+          tag: "v0.3.5",
+          installer: { name: "Dogr-0.3.5-0123456789ab-windows-x86_64-setup.exe" },
+          zip: { name: "Dogr-0.3.5-0123456789ab-windows-x86_64.zip" },
+        }),
+      ),
+      "https://github.com/mithyer/dogr-desktop/releases/download/v0.3.5/Dogr-0.3.5-0123456789ab-windows-x86_64-setup.exe",
+    );
+    for (const name of [
+      "Dogr-1-windows-x86_64-setup.zip",
+      "Dogr-1-windows-x86_64.exe",
+      "Dogr-1-macos-arm64-setup.exe",
+      "../Dogr-1-windows-x86_64-setup.exe",
+      "Dogr-1..2-windows-x86_64-setup.exe",
+      "Other-1-windows-x86_64-setup.exe",
+      "Dogr-1-windows-x86_64-setup.exe?x=1",
+      "",
+      7,
+      null,
+    ]) {
+      assert.equal(readWindows(windows({ installer: { name } })), null, JSON.stringify(name));
+    }
+    for (const badInstaller of ["x", null, {}, 7]) {
+      assert.equal(readWindows(windows({ installer: badInstaller })), null, JSON.stringify(badInstaller));
+    }
     for (const name of ["Dogr-1-windows-x86_64.dmg", "Dogr-1-macos-arm64.zip", "../Dogr-1-windows-x86_64.zip", "Dogr-1..2-windows-x86_64.zip", "Other-1-windows-x86_64.zip", "Dogr-1-windows-x86_64.zip?x=1", "", 7, null]) {
       assert.equal(readWindows(windows({}, { name })), null, JSON.stringify(name));
     }

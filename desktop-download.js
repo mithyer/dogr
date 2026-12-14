@@ -7,7 +7,7 @@
 // keeps one small file per kind on the orphan branch `release-feeds` that names the newest version: `update/<target>.json` for a
 // Mac (the same file the desktop app reads to find out about a new version; a preview release does not write it) and
 // `download/<target>.json` for Windows and Linux (read only here: those apps have no updater). The Worker reads that file and
-// builds the address of the disk image (Mac), the ZIP (Windows) or the `.tar.gz` archive (Linux) from it. The buttons work before
+// builds the address of the disk image (Mac), the installer or fallback ZIP (Windows) or the `.tar.gz` archive (Linux) from it. The buttons work before
 // a release exists: the small file is missing then, and the visitor lands on the releases page of that repository, which is the
 // same place the package will be found in once it is published.
 //
@@ -44,13 +44,22 @@ export const DESKTOP_DOWNLOADS = {
 
 /**
  * What differs between the kinds of computer: the repository, the branch and the folder of the small file, the field that names
- * the package in it, the ending of the package's file name and the page to fall back to. A Mac gets a disk image, Windows a ZIP
- * and Linux a `.tar.gz` archive.
+ * the package in it, the ending of the package's file name, an optional preferred installer descriptor, and the page to fall back to.
+ * A Mac gets a disk image, Windows prefers its Inno Setup installer and falls back to its portable ZIP when older feeds only list
+ * `zip`, and Linux gets a `.tar.gz` archive.
  */
 const KINDS = {
   "macos-arm64": { repository: DESKTOP_REPOSITORY, branch: FILE_BRANCH, folder: "update", field: "dmg", extension: "dmg", releases: DESKTOP_RELEASES_URL },
   "macos-x86_64": { repository: DESKTOP_REPOSITORY, branch: FILE_BRANCH, folder: "update", field: "dmg", extension: "dmg", releases: DESKTOP_RELEASES_URL },
-  "windows-x86_64": { repository: DESKTOP_REPOSITORY, branch: FILE_BRANCH, folder: "download", field: "zip", extension: "zip", releases: DESKTOP_RELEASES_URL },
+  "windows-x86_64": {
+    repository: DESKTOP_REPOSITORY,
+    branch: FILE_BRANCH,
+    folder: "download",
+    field: "zip",
+    extension: "zip",
+    preferred: { field: "installer", ending: "-windows-x86_64-setup.exe", extension: "exe" },
+    releases: DESKTOP_RELEASES_URL,
+  },
   "linux-x86_64": { repository: DESKTOP_REPOSITORY, branch: FILE_BRANCH, folder: "download", field: "tar_gz", extension: "tar.gz", releases: DESKTOP_RELEASES_URL },
   "linux-arm64": { repository: DESKTOP_REPOSITORY, branch: FILE_BRANCH, folder: "download", field: "tar_gz", extension: "tar.gz", releases: DESKTOP_RELEASES_URL },
 };
@@ -83,8 +92,21 @@ export function desktopReleasesUrl(target) {
 }
 
 /**
- * Reads a small file and builds the address of the package it names (a disk image for a Mac, a ZIP for Windows, a `.tar.gz`
- * archive for Linux).
+ * Checks whether a package asset name starts with `Dogr-`, uses only safe plain characters, and ends with the expected suffix.
+ * @param {unknown} name Candidate file name from the feed JSON.
+ * @param {string} ending Expected trailing suffix such as `-macos-arm64.dmg` or `-windows-x86_64-setup.exe`.
+ * @param {string} extension Expected extension from `KINDS`, without leading dot (`dmg`, `zip`, `exe`, `tar.gz`).
+ * @returns {boolean} True when `name` may be placed in a GitHub Release download path.
+ */
+function validPackageName(name, ending, extension) {
+  // `extension` is one of the constants above, never text from the file; its dot is escaped so it matches only a dot.
+  const plain = new RegExp(`^Dogr-[A-Za-z0-9._-]{1,100}\\.${extension.replace(".", "\\.")}$`);
+  return typeof name === "string" && plain.test(name) && name.endsWith(ending) && !name.includes("..");
+}
+
+/**
+ * Reads a small file and builds the address of the package it names (a disk image for a Mac, the installer or fallback ZIP
+ * for Windows, a `.tar.gz` archive for Linux).
  * Nothing in the file is used as an address: only the tag and the file name are taken, each checked against a strict pattern,
  * and the address is built here from the fixed repository of that kind. A damaged or tampered file can therefore never send a visitor anywhere
  * but to a file of that repository.
@@ -103,12 +125,16 @@ export function desktopPackageUrl(text, target) {
   }
   if (file === null || typeof file !== "object" || file.schema !== 1 || file.target !== target) return null;
   const tag = file.tag;
-  const name = file[kind.field]?.name;
   if (typeof tag !== "string" || !TAG.test(tag)) return null;
-  // The name starts with the product name, ends with the kind of computer and the extension, and holds only plain characters.
+  // When a target defines a preferred field (Windows installer) and the feed includes it, validate it strictly and reject
+  // tampered or malformed entries instead of silently falling back to the portable ZIP.
+  if (kind.preferred && file[kind.preferred.field] !== undefined) {
+    const preferredName = file[kind.preferred.field]?.name;
+    if (!validPackageName(preferredName, kind.preferred.ending, kind.preferred.extension)) return null;
+    return `https://github.com/${kind.repository}/releases/download/${tag}/${preferredName}`;
+  }
+  const name = file[kind.field]?.name;
   const ending = `-${target}.${kind.extension}`;
-  // `kind.extension` is one of the constants above, never text from the file; its dot is escaped so it matches only a dot.
-  const plain = new RegExp(`^Dogr-[A-Za-z0-9._-]{1,100}\\.${kind.extension.replace(".", "\\.")}$`);
-  if (typeof name !== "string" || !plain.test(name) || !name.endsWith(ending) || name.includes("..")) return null;
+  if (!validPackageName(name, ending, kind.extension)) return null;
   return `https://github.com/${kind.repository}/releases/download/${tag}/${name}`;
 }

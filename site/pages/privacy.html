@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dogr privacy policy</title>
-<meta name="description" content="What the Dogr app keeps on your phone, what leaves it, and what does not exist: no account, no ads, no tracking.">
+<meta name="description" content="What the Dogr apps (iPhone, iPad, Mac, Windows, and Linux) keep on your device, what leaves it, and what does not exist: no account, no ads, no tracking.">
 <link rel="canonical" href="https://dogr.dev/privacy/">
 <meta name="robots" content="index, follow">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -19,16 +19,16 @@
 
 <main class="wrap doc">
   <h1>Privacy policy</h1>
-  <p class="meta">For the Dogr iPhone and iPad app and the dogr.dev website. Last changed 18 November 2026.</p>
+  <p class="meta">For the Dogr iPhone and iPad app, Dogr Desktop (macOS, Windows, and Linux), and the dogr.dev website. Last changed 14 December 2026.</p>
 
-  <p class="lead">Dogr has no account, no ads, no analytics and no tracking. The app sends nothing to me unless you choose to send
-  feedback. The website uses network services to suggest a language, as explained below.</p>
+  <p class="lead">Dogr has no account, no ads, no analytics and no tracking. Neither the mobile app nor Dogr Desktop sends anything to me unless
+  you choose to send feedback from the iOS app. The website uses network services to suggest a language, as explained below.</p>
 
-  <h2>What the app talks to</h2>
-  <p>The app connects to the computers you add yourself. Nothing else. Everything you see in it, such as the names of your agents, the
-  text of a terminal or a conversation, goes straight between your phone and your own computer. I do not run a server that sits in the
-  middle, and I cannot see that traffic.</p>
-  <p>If you connect through Tailscale, Tailcat, Iroh or SSH, the connection is set up by that service or by your computer, and the
+  <h2>What the apps talk to</h2>
+  <p>The apps connect only to the computers and terminal backends you add yourself. Nothing else. Everything you see in them, such as the
+  names of your agents, the text of a terminal or a conversation, goes straight between your device and your own computer. I do not run a
+  server that sits in the middle, and I cannot see that traffic.</p>
+  <p>On your phone, if you connect through Tailscale, Tailcat, Iroh or SSH, the connection is set up by that service or by your computer, and the
   data between your phone and your computer is encrypted. Some of these ways can pass through a relay server when the phone and the
   computer cannot reach each other directly:</p>
   <ul>
@@ -39,8 +39,11 @@
     the service, server or network you point them at.</li>
   </ul>
   <p>Those services have their own privacy policies. Dogr does not add anything to what they see.</p>
+  <p><strong>Dogr Desktop</strong> talks directly to local terminal backends (herdr-core or Rex) on your computer or connects to remote
+  computers over your system's <code>ssh</code> command. Nothing passes through any Dogr server.</p>
 
-  <h2>What stays on your phone</h2>
+  <h2>What stays on your device</h2>
+  <p>On <strong>iPhone and iPad</strong>:</p>
   <table class="plain">
     <thead><tr><th>What</th><th>Where</th><th>Why</th></tr></thead>
     <tbody>
@@ -52,15 +55,26 @@
     </tbody>
   </table>
   <p>Deleting the app removes all of this from the phone. Removing a computer in the app removes what belongs to it.</p>
+  <p>On <strong>Dogr Desktop (macOS, Windows, and Linux)</strong>, your saved preferences (theme, interface scale, font size, window size,
+  custom quick commands), your list of machines, workspace names and pane splits, and cached terminal pictures stay on your own computer in
+  your operating system's application settings and cache folders. Dogr Desktop has no built-in telemetry or crash reporting.</p>
 
-  <h2>Update reminders</h2>
-  <p>The app asks Apple's public App Store lookup service which version of Dogr is the newest, so it can tell you when an update is
+  <h2>Update reminders and optional downloads</h2>
+  <p>On <strong>iOS</strong>, the app asks Apple's public App Store lookup service which version of Dogr is the newest, so it can tell you when an update is
   waiting and show you what is new in it. The request names Dogr, the country of the phone's region setting and the language the app is
   shown in (so the "What's New" text comes in that language); it carries no version number of the installed app. It goes to Apple, as any
   App Store request does, and I do not see it. Only when a newer version exists, the app
   also reads one small public file from dogr.dev (<code>/ios/update-rules-1.json</code>), at most once a day, to learn how strongly to
   suggest the update. Reading that file sends no account, no device identifier and no version number from the phone; the app compares
   versions on the phone itself. Like any website, dogr.dev can see the address a request comes from while it answers it.</p>
+  <p>On <strong>macOS</strong>, Dogr Desktop reads a small public JSON file from GitHub (<code>raw.githubusercontent.com/mithyer/dogr-desktop</code>)
+  to check for newer releases and, when you choose to update, downloads and verifies the signed package from GitHub Releases
+  (<code>github.com/mithyer/dogr-desktop</code>). Those requests carry no account, computer name, or device identifier. Windows and Linux
+  builds do not currently include an automatic self-updater.</p>
+  <p>On <strong>Windows</strong>, if the required Microsoft Visual C++ Redistributable (x64) is missing or older than expected when you run
+  the Dogr Desktop installer, the installer downloads <code>vc_redist.x64.exe</code> directly from Microsoft (<code>aka.ms</code>),
+  checks its Microsoft Authenticode signature, and runs it silently. Inside Dogr Desktop, optional helpers such as <code>herdr-core</code>
+  or Rex are downloaded or updated only when you explicitly click to install or update them.</p>
   <h2>What the app asks iOS for</h2>
   <ul>
     <li><strong>Camera</strong>, only to scan the QR code that your computer shows when you pair. No picture is kept or sent.</li>
@@ -70,7 +84,7 @@
   </ul>
 
   <h2>Feedback: the one time something reaches me</h2>
-  <p>Settings has a Send feedback button. It opens the Mail composer with a message to <a href="mailto:fb@dogr.dev">fb@dogr.dev</a> and
+  <p>Settings in the iOS app has a Send feedback button. It opens the Mail composer with a message to <a href="mailto:fb@dogr.dev">fb@dogr.dev</a> and
   two files you can open and read before you send anything:</p>
   <ul>
     <li><code>dogr-info.txt</code>: the app version, the phone model, the iOS version and language, your settings, and for each computer a
@@ -95,8 +109,7 @@
   data from anyone beyond the website network requests described above.</p>
 
   <h2>Changes</h2>
-  <p>If the app starts to do something that changes this page, for example push notifications, this page will say so first, with the
-  date above. This version of the app has no push notifications.</p>
+  <p>If either the iOS app or Dogr Desktop starts to do something that changes this page, this page will say so first, with the date above.</p>
 
   <h2>Contact</h2>
   <p>Dogr is an independent project. Questions, or a request about your data: <a href="mailto:fb@dogr.dev">fb@dogr.dev</a>.</p>
