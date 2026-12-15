@@ -67,10 +67,10 @@
   also reads one small public file from dogr.dev (<code>/ios/update-rules-1.json</code>), at most once a day, to learn how strongly to
   suggest the update. Reading that file sends no account, no device identifier and no version number from the phone; the app compares
   versions on the phone itself. Like any website, dogr.dev can see the address a request comes from while it answers it.</p>
-  <p>On <strong>macOS and Windows</strong>, Dogr Desktop reads a small public JSON file from GitHub (<code>raw.githubusercontent.com/mithyer/dogr-desktop</code>)
-  to check for newer releases; when you choose <strong>Update now</strong>, it downloads and verifies the release ZIP from GitHub Releases
-  (<code>github.com/mithyer/dogr-desktop</code>) to replace the app in place (and falls back to opening the release page or download link in your browser if run from a non-writable location; Windows preview packages are currently unsigned).
-  Those requests carry no account, computer name, or device identifier. Linux builds do not currently check for updates.</p>
+  <p>On <strong>macOS, Windows, and Linux</strong>, Dogr Desktop reads a small public JSON file from GitHub (<code>raw.githubusercontent.com/mithyer/dogr-desktop</code>)
+  to check for newer releases; when you choose <strong>Update now</strong>, it downloads and verifies the release archive (<code>.zip</code> on macOS and Windows, <code>.tar.gz</code> on Linux) from GitHub Releases
+  (<code>github.com/mithyer/dogr-desktop</code>) to replace the app in place (and falls back to opening the release page or download link in your browser if run from a non-writable location; Windows and Linux preview packages are currently unsigned).
+  Those requests carry no account, computer name, or device identifier.</p>
   <p>On <strong>Windows</strong>, if the required Microsoft Visual C++ Redistributable (x64) is missing or older than expected when you run
   the Dogr Desktop installer, the installer downloads <code>vc_redist.x64.exe</code> directly from Microsoft (<code>aka.ms</code>),
   checks its Microsoft Authenticode signature, and runs it silently. Inside Dogr Desktop, optional helpers such as <code>herdr-core</code>
