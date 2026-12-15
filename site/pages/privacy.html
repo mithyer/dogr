@@ -19,7 +19,7 @@
 
 <main class="wrap doc">
   <h1>Privacy policy</h1>
-  <p class="meta">For the Dogr iPhone and iPad app, Dogr Desktop (macOS, Windows, and Linux), and the dogr.dev website. Last changed 14 December 2026.</p>
+  <p class="meta">For the Dogr iPhone and iPad app, Dogr Desktop (macOS, Windows, and Linux), and the dogr.dev website. Last changed 15 December 2026.</p>
 
   <p class="lead">Dogr has no account, no ads, no analytics and no tracking. Neither the mobile app nor Dogr Desktop sends anything to me unless
   you choose to send feedback from the iOS app. The website uses network services to suggest a language, as explained below.</p>
@@ -68,8 +68,8 @@
   suggest the update. Reading that file sends no account, no device identifier and no version number from the phone; the app compares
   versions on the phone itself. Like any website, dogr.dev can see the address a request comes from while it answers it.</p>
   <p>On <strong>macOS and Windows</strong>, Dogr Desktop reads a small public JSON file from GitHub (<code>raw.githubusercontent.com/mithyer/dogr-desktop</code>)
-  to check for newer releases; on macOS, when you choose to update, it downloads and verifies the signed package from GitHub Releases
-  (<code>github.com/mithyer/dogr-desktop</code>), while Windows opens the package download link or release page in your browser instead of updating in place.
+  to check for newer releases; when you choose <strong>Update now</strong>, it downloads and verifies the release ZIP from GitHub Releases
+  (<code>github.com/mithyer/dogr-desktop</code>) to replace the app in place (and falls back to opening the release page or download link in your browser if run from a non-writable location; Windows preview packages are currently unsigned).
   Those requests carry no account, computer name, or device identifier. Linux builds do not currently check for updates.</p>
   <p>On <strong>Windows</strong>, if the required Microsoft Visual C++ Redistributable (x64) is missing or older than expected when you run
   the Dogr Desktop installer, the installer downloads <code>vc_redist.x64.exe</code> directly from Microsoft (<code>aka.ms</code>),
