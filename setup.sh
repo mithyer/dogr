@@ -4,8 +4,8 @@
 # Six ways for the phone to reach this computer (--tailscale, --tailcat, --iroh, --ssh, --proxy, --lan; without one the script asks). It calls the
 # commands of the programs it sets up and checks the result:
 #   1. install Collie, only if it is not installed yet (Collie's own installer);
-#   2. make sure the terminal program Collie drives is there and running: herdr, herdr-core or rex (--mux picks one). A missing
-#      herdr or herdr-core is installed with its own installer; herdr-core is started with `hc server start`; herdr has to be opened by you;
+#   2. make sure the terminal program Collie drives is there and running: herdr, herdr-core, rex or dogr-backend (--mux picks one). A missing
+#      herdr, herdr-core or dogr-backend is installed with its own installer; herdr-core (`hc server start`) and dogr-backend (`dgrn server start`) run as background cores; herdr has to be opened by you;
 #      Rex (an experiment in Collie) is never installed here: get it from its own site, then the script starts its server with `rex server start`;
 #   3. `collie start`: runs Collie in the background. Over Tailscale it also publishes Collie on your tailnet; behind your
 #      own reverse proxy (--proxy --url https://...), on the local network (--lan) or through tailcat (--tailcat) Collie
@@ -43,6 +43,7 @@
 #   DOGR_COLLIE_INSTALL_URL   where Collie's installer comes from (default: scripts/install.sh of that repository at that tag)
 #   DOGR_HERDR_INSTALL_URL    where herdr's installer comes from (default https://herdr.dev/install.sh)
 #   DOGR_HERDR_CORE_INSTALL_URL   where herdr-core's installer comes from (default https://releases.herdr.dev/core/install.sh)
+#   DOGR_BACKEND_INSTALL_URL      where dogr-backend's installer comes from (default https://github.com/mithyer/dogr-backend/releases/latest/download/install.sh)
 #   DOGR_TAILCAT_VERSION      the tailcat release to download on Linux (default 0.7.0); macOS takes what Homebrew has
 #   DOGR_TAILCAT_RELEASE_URL  where those release files are (default https://github.com/tailscale/tailcat/releases/download/v<version>)
 #   DOGR_DUMBPIPE_RELEASE_URL where dumbpipe's release files are (default https://github.com/n0-computer/dumbpipe/releases/download/v<version>)
@@ -143,13 +144,15 @@ main() {
     COLLIE_SWITCHED=0
     # the version an upstream Collie had before the switch, for the line that says how to go back
     OLD_VERSION=
-    # the terminal program Collie drives: herdr, herdr-core or rex; empty until --mux or an answer
+    # the terminal program Collie drives: herdr, herdr-core, rex or dogr-backend; empty until --mux or an answer
     MUX=
     # the full path of the rex command (set by find_rex), and where Rex is explained and downloaded
     REX=
     REX_GET_URL=https://www.superlogical.com/rex/docs/installation
     # the command that runs herdr-core: hc, or herdr-core when only that name exists
     HC=hc
+    # the command that runs dogr-backend: dgrn (or ~/.local/bin/dgrn, or dogr-backend), verified via --version
+    DGRN=dgrn
     # what Collie's .env says COLLIE_MUX is, and 1 when that has to change to the program picked here (only with --switch-mux)
     ENV_MUX=
     ENV_CHANGED=0
@@ -157,7 +160,7 @@ main() {
     SWITCH_MUX=0
     # 1 when the Collie that is here drives another program than the one picked, so the picked one gets a second Collie in the same crew
     SIBLING=0
-    # the program the first Collie drives (its COLLIE_MUX), the second Collie's short name (core, herdr or rex), its full name as the
+    # the program the first Collie drives (its COLLIE_MUX), the second Collie's short name (core, herdr, rex or dgrn), its full name as the
     # commands take it (collie-<name>), its settings folder, its .env, its state folder and its port
     LEAD_MUX=
     # the program the first Collie drives: the one picked, or LEAD_MUX when the picked one gets a second Collie
@@ -354,7 +357,7 @@ WRAPPER
         cat <<'EOF'
 Usage: setup.sh [--tailscale | --tailcat [--derpmap-url URL] [--region NAME] | --iroh [--relay-url URL] | --ssh [--ssh-port N] [--ssh-key KEY]
                 | --proxy --url URL | --lan [--host ADDRESS]]
-                [--mux herdr|herdr-core|rex [--switch-mux]] [--http] [--no-push] [--collie VERSION] [--yes] [--dry-run] [--help]
+                [--mux herdr|herdr-core|rex|dogr-backend [--switch-mux]] [--http] [--no-push] [--collie VERSION] [--yes] [--dry-run] [--help]
 
 Puts Collie on this computer, sets it up for the way your phone reaches it, and shows a QR code that pairs your phone.
 Without --tailscale, --tailcat, --iroh, --ssh, --proxy or --lan the script asks which way you use.
@@ -391,12 +394,13 @@ Without --tailscale, --tailcat, --iroh, --ssh, --proxy or --lan the script asks 
                 answers to everything on that network. Use it at home only.
   --host ADDRESS  The address of this computer on the local network, for example 192.168.1.20. Implies --lan. Without it
                 the script looks for one, and asks when there are several.
-  --mux NAME    The terminal program Collie drives: herdr (the terminal app), herdr-core (a background service) or rex
-                (Superlogical's terminal server; Collie's support for it is an experiment). A missing herdr or herdr-core is
-                installed with its own installer; Rex is not installed by this script (get it from its own site first), the
-                script starts its server with 'rex server start'. Without this option the script asks which one, and
-                stops when there is no terminal to ask on. If the Collie that is here already drives another one, that Collie
-                is kept and the program you pick gets a second Collie of its own, in the same crew (see --switch-mux).
+  --mux NAME    The terminal program Collie drives: herdr (the terminal app), herdr-core (a background service), rex
+                (Superlogical's terminal server; Collie's support for it is an experiment) or dogr-backend (Dogr's background
+                service, 'dgrn'). A missing herdr, herdr-core or dogr-backend is installed with its own installer; Rex is not
+                installed by this script (get it from its own site first), the script starts its server with 'rex server start'.
+                Without this option the script asks which one, and stops when there is no terminal to ask on. If the Collie that
+                is here already drives another one, that Collie is kept and the program you pick gets a second Collie of its
+                own, in the same crew (see --switch-mux).
   --switch-mux  When the Collie that is here drives another terminal program than the one you pick, change its COLLIE_MUX line
                 to the one you picked and restart it (the old program is then no longer shown), instead of adding a second
                 Collie beside it. This is what earlier versions of this script always did.
@@ -555,39 +559,75 @@ EOF
         return 1
     }
 
-    # find_mux: find_herdr, find_hc or find_rex, for the program picked in $MUX
+    # find_dgrn: true when dogr-backend is installed. Sets DGRN to its executable path and checks `--version` for a leading
+    # "dgrn " because an unrelated window manager tool can share the `dgrn` name on PATH.
+    find_dgrn() {
+        for name in dgrn dogr-backend; do
+            dgrn_cand=$(command -v "$name" 2>/dev/null </dev/null) || dgrn_cand=
+            case $dgrn_cand in
+                /*)
+                    if [ -x "$dgrn_cand" ]; then
+                        case $("$dgrn_cand" --version 2>/dev/null </dev/null | head -n 1) in
+                            "dgrn "*)
+                                DGRN=$dgrn_cand
+                                return 0
+                                ;;
+                        esac
+                    fi
+                    ;;
+            esac
+            if [ -x "$HOME/.local/bin/$name" ]; then
+                case $("$HOME/.local/bin/$name" --version 2>/dev/null </dev/null | head -n 1) in
+                    "dgrn "*)
+                        PATH="$HOME/.local/bin:$PATH"
+                        export PATH
+                        DGRN=$HOME/.local/bin/$name
+                        return 0
+                        ;;
+                esac
+            fi
+        done
+        return 1
+    }
+
+    # find_mux: find_herdr, find_hc, find_rex or find_dgrn, for the program picked in $MUX
     find_mux() {
         case $MUX in
             herdr) find_herdr ;;
             rex) find_rex ;;
+            dogr-backend) find_dgrn ;;
             *) find_hc ;;
         esac
     }
 
     # ask_mux: ask which terminal program Collie should drive and set MUX. Stops (exit 1) on an answer that is none of them.
     ask_mux() {
-        open_tty || die 1 "there is no terminal to ask on. Run again with --mux herdr, --mux herdr-core or --mux rex."
+        open_tty || die 1 "there is no terminal to ask on. Run again with --mux herdr, --mux herdr-core, --mux rex or --mux dogr-backend."
         # Say which of them is installed already, so the answer is an informed one.
         mark_herdr=
         mark_hc=
         mark_rex=
+        mark_dgrn=
         if [ "$have_herdr" = 1 ]; then mark_herdr="  (installed)"; fi
         if [ "$have_hc" = 1 ]; then mark_hc="  (installed)"; fi
         if [ "$have_rex" = 1 ]; then mark_rex="  (installed)"; fi
+        if [ "$have_dgrn" = 1 ]; then mark_dgrn="  (installed)"; fi
         {
             printf '%s\n' "Which terminal program should Collie drive?"
-            printf '%s\n' "  1) herdr       the terminal app: you open it in a terminal and your agents run inside it$mark_herdr"
-            printf '%s\n' "  2) herdr-core  a background service: no terminal app to open$mark_hc"
-            printf '%s\n' "  3) rex         Superlogical's terminal server (an experiment in Collie; this script does not install it)$mark_rex"
-            printf '%s' "Enter 1, 2 or 3: "
+            printf '%s\n' "  1) herdr         the terminal app: you open it in a terminal and your agents run inside it$mark_herdr"
+            printf '%s\n' "  2) herdr-core    a background service: no terminal app to open$mark_hc"
+            printf '%s\n' "  3) rex           Superlogical's terminal server (an experiment in Collie; this script does not install it)$mark_rex"
+            printf '%s\n' "  4) dogr-backend  Dogr's background service (dgrn)$mark_dgrn"
+            printf '%s' "Enter 1, 2, 3 or 4: "
         } >&2
         answer=
-        IFS= read -r answer <&3 || die 1 "no answer. Run again with --mux herdr, --mux herdr-core or --mux rex."
+        IFS= read -r answer <&3 || die 1 "no answer. Run again with --mux herdr, --mux herdr-core, --mux rex or --mux dogr-backend."
         case $answer in
             1 | herdr) MUX=herdr ;;
             2 | herdr-core) MUX=herdr-core ;;
             3 | rex) MUX=rex ;;
-            *) die 1 "'$answer' is not 1, 2 or 3. Run again with --mux herdr, --mux herdr-core or --mux rex." ;;
+            4 | dogr-backend) MUX=dogr-backend ;;
+            *) die 1 "'$answer' is not 1, 2, 3 or 4. Run again with --mux herdr, --mux herdr-core, --mux rex or --mux dogr-backend." ;;
         esac
     }
 
@@ -1777,7 +1817,7 @@ EOF
             --mux)
                 if [ $# -lt 2 ]; then
                     usage >&2
-                    die 1 "--mux needs a value: herdr, herdr-core or rex"
+                    die 1 "--mux needs a value: herdr, herdr-core, rex or dogr-backend"
                 fi
                 MUX=$2
                 shift
@@ -1822,10 +1862,10 @@ EOF
     done
 
     case $MUX in
-        '' | herdr | herdr-core | rex) ;;
+        '' | herdr | herdr-core | rex | dogr-backend) ;;
         *)
             usage >&2
-            die 1 "unknown --mux value: $MUX (use herdr, herdr-core or rex)"
+            die 1 "unknown --mux value: $MUX (use herdr, herdr-core, rex or dogr-backend)"
             ;;
     esac
 
@@ -1882,11 +1922,13 @@ EOF
     have_herdr=0
     have_hc=0
     have_rex=0
+    have_dgrn=0
     if find_herdr; then have_herdr=1; fi
     if find_hc; then have_hc=1; fi
     if find_rex; then have_rex=1; fi
+    if find_dgrn; then have_dgrn=1; fi
     if [ -z "$MUX" ]; then
-        have_tty || die 1 "there is no terminal to ask which terminal program Collie should drive. Run again with --mux herdr, --mux herdr-core or --mux rex."
+        have_tty || die 1 "there is no terminal to ask which terminal program Collie should drive. Run again with --mux herdr, --mux herdr-core, --mux rex or --mux dogr-backend."
         ask_mux
     fi
     # MUX_URL is the program's own installer; Rex has none that this script uses, so its URL is empty and the missing case stops instead of installing.
@@ -1898,6 +1940,10 @@ EOF
         rex)
             MUX_URL=
             have_mux=$have_rex
+            ;;
+        dogr-backend)
+            MUX_URL=${DOGR_BACKEND_INSTALL_URL:-https://github.com/mithyer/dogr-backend/releases/latest/download/install.sh}
+            have_mux=$have_dgrn
             ;;
         *)
             MUX_URL=${DOGR_HERDR_CORE_INSTALL_URL:-https://releases.herdr.dev/core/install.sh}
@@ -1917,6 +1963,7 @@ EOF
         FIRST_MUX=$LEAD_MUX
         case $MUX in
             herdr-core) SIB_NAME=core ;;
+            dogr-backend) SIB_NAME=dgrn ;;
             *) SIB_NAME=$MUX ;;
         esac
         SIB_FULL=collie-$SIB_NAME
@@ -1997,6 +2044,7 @@ EOF
     fi
     case $MUX in
         herdr-core) plan "Start herdr-core in the background ('hc server start'; nothing happens if it already runs)." ;;
+        dogr-backend) plan "Start dogr-backend in the background ('dgrn server start'; nothing happens if it already runs)." ;;
         rex) plan "Start the Rex server in the background ('rex server start'; nothing happens if it already runs). Rex support in Collie is an experiment." ;;
         *) plan "Check that herdr is running. Only you can open it, so if it is not, the script stops and says how." ;;
     esac
@@ -2199,6 +2247,13 @@ EOF
             die 4 "could not start herdr-core ('$HC server start' failed). Its output is above."
         }
         say "  herdr-core runs"
+    elif [ "$MUX" = dogr-backend ]; then
+        # Starting twice is fine: the command reports the core that already runs.
+        out=$("$DGRN" server start </dev/null 2>&1) || {
+            say "$out"
+            die 4 "could not start dogr-backend ('$DGRN server start' failed). Its output is above."
+        }
+        say "  dogr-backend runs"
     else
         if out=$(herdr status server </dev/null 2>&1); then rc=0; else rc=$?; fi
         case $out in

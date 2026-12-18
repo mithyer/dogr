@@ -91,6 +91,7 @@ case $url in
             */dumbpipe-v*.tar.gz) cp "$STUB_IR_TARBALL" "$out" ;;
             */checksums.txt) if [ "${STUB_TC_BAD_SUM:-0}" = 1 ]; then cp "$STUB_TC_BADSUMS" "$out"; else cp "$STUB_TC_CHECKSUMS" "$out"; fi ;;
             *releases.herdr.dev/core/* | *example.test/core.sh) cp "$STUB_HC_INSTALLER" "$out" ;;
+            *dogr-backend/releases/* | *example.test/dgrn.sh) cp "$STUB_DGRN_INSTALLER" "$out" ;;
             *herdr.dev/install.sh*) cp "$STUB_HERDR_INSTALLER" "$out" ;;
             *) cp "$STUB_INSTALLER" "$out" ;;
         esac
@@ -265,6 +266,30 @@ echo "hc $*" >>"$STUB_LOG"
 echo '{"core":{"id":"x"},"pid":1,"version":"0.1.19"}'
 EOF
 
+# dgrn (dogr-backend): checks `--version` (must begin with `dgrn `) and runs `server start`.
+cat >"$STUBS/dgrn" <<'EOF'
+#!/bin/sh
+echo "$0 $*" >>"$STUB_LOG"
+case $1 in
+    --version) echo "dgrn 0.1.23-d2" ;;
+    server)
+        [ "${STUB_DGRN_START_RC:-0}" = 0 ] || { echo "could not start"; exit "$STUB_DGRN_START_RC"; }
+        echo '{"core":{"id":"d"},"pid":2,"version":"0.1.23-d2"}'
+        ;;
+esac
+exit 0
+EOF
+
+# fake-dgrn: an unrelated tool that happens to share the `dgrn` name on PATH.
+cat >"$STUBS/fake-dgrn" <<'EOF'
+#!/bin/sh
+echo "fake-dgrn $*" >>"$STUB_LOG"
+case $1 in
+    --version) echo "dragon 1.0" ;;
+esac
+exit 0
+EOF
+
 # herdr: `herdr status server` says whether the server runs (STUB_HERDR_RUNNING=1), in the words of the real one.
 cat >"$STUBS/herdr" <<'EOF'
 #!/bin/sh
@@ -331,6 +356,15 @@ echo "hc installer ran" >>"$STUB_LOG"
 mkdir -p "$HOME/.local/bin"
 cp "$STUB_HC" "$HOME/.local/bin/hc"
 chmod +x "$HOME/.local/bin/hc"
+EOF
+cat >"$STUBS/dgrn-installer.sh" <<'EOF'
+#!/bin/sh
+cat >/dev/null
+[ "${STUB_MUX_INSTALLER_FAIL:-0}" = 1 ] && { echo "installer broke"; exit 1; }
+echo "dgrn installer ran" >>"$STUB_LOG"
+mkdir -p "$HOME/.local/bin"
+cp "$STUB_DGRN" "$HOME/.local/bin/dgrn"
+chmod +x "$HOME/.local/bin/dgrn"
 EOF
 cat >"$STUBS/herdr-installer.sh" <<'EOF'
 #!/bin/sh
@@ -536,7 +570,7 @@ for arch in amd64 arm64 armv7; do
 done
 echo "$BADSUM  tailcat_0.7.0_windows_amd64.zip" >>"$TCDIR/checksums.txt"
 
-chmod +x "$STUBS/curl" "$STUBS/collie" "$STUBS/installer.sh" "$STUBS/hc" "$STUBS/herdr" "$STUBS/hc-installer.sh" "$STUBS/herdr-installer.sh" "$STUBS/rex" "$STUBS/ifconfig" "$STUBS/ip" "$STUBS/uname" "$STUBS/tailcat" "$STUBS/brew" "$STUBS/nc" "$STUBS/ssh-keygen" "$STUBS/launchctl" "$STUBS/systemctl" "$STUBS/dumbpipe" "$STUBS/dumbpipe-old" "$STUBS/dumbpipe-relay" "$STUBS/cargo"
+chmod +x "$STUBS/curl" "$STUBS/collie" "$STUBS/installer.sh" "$STUBS/hc" "$STUBS/dgrn" "$STUBS/fake-dgrn" "$STUBS/herdr" "$STUBS/hc-installer.sh" "$STUBS/dgrn-installer.sh" "$STUBS/herdr-installer.sh" "$STUBS/rex" "$STUBS/ifconfig" "$STUBS/ip" "$STUBS/uname" "$STUBS/tailcat" "$STUBS/brew" "$STUBS/nc" "$STUBS/ssh-keygen" "$STUBS/launchctl" "$STUBS/systemctl" "$STUBS/dumbpipe" "$STUBS/dumbpipe-old" "$STUBS/dumbpipe-relay" "$STUBS/cargo"
 
 # ---- the harness --------------------------------------------------------------------------------------------------------
 
@@ -592,8 +626,10 @@ run_case() {
         echo "export STUB_INSTALLER=$STUBS/installer.sh"
         echo "export STUB_REAL_COLLIE=$STUBS/collie"
         echo "export STUB_HC_INSTALLER=$STUBS/hc-installer.sh"
+        echo "export STUB_DGRN_INSTALLER=$STUBS/dgrn-installer.sh"
         echo "export STUB_HERDR_INSTALLER=$STUBS/herdr-installer.sh"
         echo "export STUB_HC=$STUBS/hc"
+        echo "export STUB_DGRN=$STUBS/dgrn"
         echo "export STUB_HERDR=$STUBS/herdr"
         echo "export STUB_TAILCAT=$STUBS/tailcat"
         echo "export STUB_TC_ADDRESS=$TC_ADDRESS"
@@ -612,6 +648,7 @@ run_case() {
     } >"$wrapper"
     installed=1
     hc_installed=1
+    dgrn_installed=0
     herdr_installed=0
     muxask=0
     rex_installed=0
@@ -637,6 +674,7 @@ run_case() {
         case $1 in
             COLLIE_INSTALLED=0) installed=0 ;;
             HC_INSTALLED=0) hc_installed=0 ;;
+            DGRN_INSTALLED=*) dgrn_installed=${1#DGRN_INSTALLED=} ;;
             HERDR_INSTALLED=1) herdr_installed=1 ;;
             MUXASK=1) muxask=1 ;;
             REX_INSTALLED=1) rex_installed=1 ;;
@@ -684,6 +722,16 @@ run_case() {
     cp "$STUBS/curl" "$sandbox/path/curl"
     if [ "$installed" = 1 ]; then cp "$STUBS/collie" "$sandbox/path/collie"; fi
     if [ "$hc_installed" = 1 ]; then cp "$STUBS/hc" "$sandbox/path/hc"; fi
+    case $dgrn_installed in
+        1) cp "$STUBS/dgrn" "$sandbox/path/dgrn" ;;
+        full) cp "$STUBS/dgrn" "$sandbox/path/dogr-backend" ;;
+        other) cp "$STUBS/fake-dgrn" "$sandbox/path/dgrn" ;;
+        other_home)
+            cp "$STUBS/fake-dgrn" "$sandbox/path/dgrn"
+            mkdir -p "$sandbox/home/.local/bin"
+            cp "$STUBS/dgrn" "$sandbox/home/.local/bin/dgrn"
+            ;;
+    esac
     if [ "$herdr_installed" = 1 ]; then cp "$STUBS/herdr" "$sandbox/path/herdr"; fi
     if [ "$rex_installed" = 1 ]; then cp "$STUBS/rex" "$sandbox/path/rex"; fi
     if [ "$rex_installed" = home ]; then
@@ -1479,9 +1527,41 @@ expect_called "collie start [mux=rex]"
 run_case "ask: rex by name" MUXASK=1 REX_INSTALLED=home ASK=rex -- --tailscale --yes
 expect_rc 0
 expect_called "collie start [mux=rex]"
-run_case "ask: fourth answer does not exist" MUXASK=1 ASK=4 -- --tailscale --yes
+# The question knows dogr-backend as its fourth answer, by number or by name, and marks it when it is installed.
+run_case "ask: fourth answer" MUXASK=1 DGRN_INSTALLED=1 ASK=4 -- --tailscale --yes
+expect_rc 0
+expect_out "4) dogr-backend"
+expect_out "(installed)"
+expect_called "dgrn server start"
+expect_called "collie start [mux=dogr-backend]"
+run_case "ask: dogr-backend by name" MUXASK=1 DGRN_INSTALLED=1 ASK=dogr-backend -- --tailscale --yes
+expect_rc 0
+expect_called "collie start [mux=dogr-backend]"
+run_case "ask: fifth answer does not exist" MUXASK=1 ASK=5 -- --tailscale --yes
 expect_rc 1
-expect_out "is not 1, 2 or 3"
+expect_out "is not 1, 2, 3 or 4"
+expect_not_called "collie start"
+# dogr-backend missing, installed from DOGR_BACKEND_INSTALL_URL and started with dgrn server start
+run_case "dogr-backend missing: installed and started" DOGR_BACKEND_INSTALL_URL=https://example.test/dgrn.sh -- --tailscale --mux dogr-backend --yes
+expect_rc 0
+expect_called "dgrn installer ran"
+expect_called "dgrn server start"
+expect_called "collie start [mux=dogr-backend]"
+# Unrelated dgrn tool on PATH: ignored by find_dgrn (--version does not start with `dgrn `), and ~/.local/bin/dgrn wins
+run_case "dogr-backend ignores unrelated dgrn when real binary sits in ~/.local/bin" DGRN_INSTALLED=other_home -- --tailscale --mux dogr-backend --yes
+expect_rc 0
+expect_not_called "dgrn installer ran"
+expect_called "$sandbox/home/.local/bin/dgrn server start"
+run_case "dogr-backend treats unrelated dgrn on PATH as missing" DGRN_INSTALLED=other -- --tailscale --mux dogr-backend --yes
+expect_rc 0
+expect_called "dgrn installer ran"
+# dogr-backend binary name fallback and server start failure
+run_case "dogr-backend binary name fallback" DGRN_INSTALLED=full -- --tailscale --mux dogr-backend --yes
+expect_rc 0
+expect_called "dogr-backend server start"
+run_case "dogr-backend server start fails" DGRN_INSTALLED=1 STUB_DGRN_START_RC=1 -- --tailscale --mux dogr-backend --yes
+expect_rc 4
+expect_out "could not start dogr-backend"
 expect_not_called "collie start"
 run_case "env names the other mux, declined" ENVFILE="COLLIE_MUX=herdr" ASK=n -- --tailscale --mux herdr-core --switch-mux
 expect_rc 6
@@ -1588,6 +1668,15 @@ expect_file_lacks ".config/herdr/plugins/config/herdr.collie-rex/.env" "COLLIE_R
 expect_env_line "COLLIE_MUX=herdr-core"
 expect_called "rex server start"
 expect_called "collie start --instance collie-rex"
+# The second Collie for dogr-backend uses the short instance name `dgrn`.
+run_case "sibling: dogr-backend beside herdr-core" ENVFILE="COLLIE_MUX=herdr-core" DGRN_INSTALLED=1 -- --tailscale --mux dogr-backend --yes
+expect_rc 0
+expect_file_has ".config/herdr/plugins/config/herdr.collie-dgrn/.env" "COLLIE_INSTANCE=dgrn"
+expect_file_has ".config/herdr/plugins/config/herdr.collie-dgrn/.env" "COLLIE_MUX=dogr-backend"
+expect_env_line "COLLIE_MUX=herdr-core"
+expect_called "dgrn server start"
+expect_called "collie start --instance collie-dgrn"
+expect_called "collie crew join --instance collie-dgrn"
 # rex outside the places Collie looks into: its path goes into the .env of the second Collie, never into the first one's
 run_case "sibling: rex on PATH" ENVFILE="COLLIE_MUX=herdr-core" REX_INSTALLED=1 -- --tailscale --mux rex --yes
 expect_rc 0
