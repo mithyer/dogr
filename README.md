@@ -242,7 +242,7 @@ Things to know:
 
 Dogr uses its own build of [Collie](https://github.com/AltanS/collie), published as releases of
 [`mithyer/collie`](https://github.com/mithyer/collie). The code is Collie's; a Dogr release is a Collie release plus a suffix
-(`v1.33.1-dogr.37` is Collie 1.33.1; the number after `dogr.` only ever rises and does not restart at 1 with a new Collie release) and its own update address, so `collie update` looks for the next Dogr
+(`v1.33.1-dogr.38` is Collie 1.33.1; the number after `dogr.` only ever rises and does not restart at 1 with a new Collie release) and its own update address, so `collie update` looks for the next Dogr
 build there and never offers an upstream release by mistake. By default the script pins one tag (`DOGR_COLLIE_TAG`), because a person
 who runs it by hand should get a build it was tested with. The Dogr app does not rely on that: the command it shows ends with
 `--collie <the build the app recommends>`, which replaces the pinned tag, so a new recommended build needs a new app and no new script.
@@ -304,7 +304,7 @@ curl -fsSL https://dogr.dev/setup.sh | sh -s -- --tailscale --yes
 | Environment variable | Meaning |
 | --- | --- |
 | `DOGR_COLLIE_REPO` | The GitHub repository the Dogr build of Collie comes from. Default `mithyer/collie`. |
-| `DOGR_COLLIE_TAG` | The Collie release to install. Default `v1.33.1-dogr.37`, the one this script was tested with (never "the newest"). The option `--collie` wins over it. |
+| `DOGR_COLLIE_TAG` | The Collie release to install. Default `v1.33.1-dogr.38`, the one this script was tested with (never "the newest"). The option `--collie` wins over it. |
 | `DOGR_COLLIE_INSTALL_URL` | Where Collie's installer comes from. Default: `scripts/install.sh` of that repository at that tag (`https://raw.githubusercontent.com/<repo>/<tag>/scripts/install.sh`). |
 | `DOGR_HERDR_INSTALL_URL`, `DOGR_HERDR_CORE_INSTALL_URL`, `DOGR_BACKEND_INSTALL_URL` | Where the installers of herdr, herdr-core and dogr-backend come from. Defaults `https://herdr.dev/install.sh`, `https://releases.herdr.dev/core/install.sh` and `https://github.com/mithyer/dogr-backend/releases/latest/download/install.sh`. |
 | `DOGR_TAILCAT_VERSION`, `DOGR_TAILCAT_RELEASE_URL` | Linux: which tailcat release to download (default `0.7.0`) and where its files are (default `https://github.com/tailscale/tailcat/releases/download/v<version>`). On macOS Homebrew decides the version. |
