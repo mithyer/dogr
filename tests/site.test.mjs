@@ -637,8 +637,8 @@ describe("the real site", () => {
         `${code}: open-source repository address in hero and download card`,
       );
       assert.ok(page.includes('<p class="oss">') && page.includes("Apache-2.0"), `${code}: open-source notice with Apache-2.0`);
-      // The three screenshots are real files, each with a description.
-      for (const picture of ["desktop-overview.png", "desktop-dark.png", "desktop-worktree.png"]) {
+      // The four screenshots are real files, each with a description.
+      for (const picture of ["desktop-overview.png", "desktop-commander.png", "desktop-dark.png", "desktop-worktree.png"]) {
         assert.ok(page.includes(`src="/img/${picture}"`), `${code}: ${picture}`);
         assert.ok(readdirSync(join(ROOT, "site", "img")).includes(picture), `${picture} exists`);
       }

@@ -344,6 +344,8 @@ footer p { margin: 0 0 8px; max-width: 760px; }
 .shot.wide .frame { border-radius: 14px; }
 /* A cut-out of the app (one page), kept to a readable size. */
 .shot.crop .frame { max-width: 520px; margin-inline: auto; border-radius: 14px; }
+/* A close-up of one workspace card, kept at native pixel width so its details stay sharp. */
+.shot.card .frame { max-width: 369px; margin-inline: auto; border-radius: 14px; }
 /* A feature with its picture under it (the picture is too wide to sit beside the text). */
 .stack { padding: 28px 0 40px; }
 .stack .text { max-width: 720px; }
